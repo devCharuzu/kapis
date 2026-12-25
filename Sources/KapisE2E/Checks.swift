@@ -49,8 +49,10 @@ final class Checks {
         startTestWindow()
         // The control: some virtual machines cannot leave full screen at all. Find that out before kapis runs.
         let canLeaveFullScreen = part != .spaces || fullScreenAndBack()
+        // Every part starts from the same settings, whatever an earlier one chose.
         set("isOn", "-bool", "YES")
         set("frame", "-string", "postcard")
+        set("appFrames", "-dict")
         startKapis()
 
         switch part {
