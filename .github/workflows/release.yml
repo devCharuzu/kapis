@@ -1,6 +1,8 @@
 name: Release
 
-# Push a tag such as v0.1.0. This makes a draft, so nothing is public until you press Publish.
+# Two ways to release, and both start with a new tag that matches the VERSION file, such as v0.1.0:
+# - Publish a release on GitHub with that tag. This builds the disk image and adds it to your release.
+# - Push the tag. This makes a draft, so nothing is public until you press Publish.
 on:
   push:
     tags: ["v*"]
@@ -52,8 +54,12 @@ jobs:
           xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
           xcrun stapler staple "$DMG"
 
-      - name: Make a draft release
+      - name: Add the disk image to the release, or make a draft
         run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
+            exit 0
+          fi
           NOTE=""
           if [ -z "$CERTIFICATE" ]; then
             NOTE="This build is not notarised. macOS blocks the first launch: open System Settings, then Privacy & Security, and choose Open Anyway."

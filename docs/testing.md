@@ -37,6 +37,7 @@ log show --last 5m --style compact --predicate 'subsystem == "io.github.devcharu
 GitHub's machines cannot check these. Go through them before each release.
 
 - [ ] macOS 14. GitHub no longer hosts it, so only the compiler checks that kapis uses nothing newer.
+- [ ] Full screen and Mission Control on macOS 26 with an Intel Mac. GitHub's machine cannot leave full screen, even when kapis is not running. Both are checked on Apple silicon.
 - [ ] On macOS 27, clicking the kapis icon in the menu bar to open and close the menu. The system no longer lists the icon as a window, so the test cannot find it.
 - [ ] Two displays with different sharpness, and unplugging one while in use
 - [ ] Split view, Stage Manager, and swiping between Spaces
