@@ -21,6 +21,7 @@ final class FrameController {
     private var lastGlance: WindowList.Glance?
     private var watched: [UInt32] = []
     private var lastCheck = 0.0
+    private var lastFullLook = 0.0
     /// Says why the frame shows or hides, to help with bug reports. Read it with:
     /// log show --last 5m --predicate 'subsystem == "io.github.devcharuzu.kapis"'
     private let log = Logger(subsystem: "io.github.devcharuzu.kapis", category: "frame")
@@ -86,6 +87,8 @@ final class FrameController {
         if pace == .resting, let lastGlance {
             // Windows seldom change by themselves. With nobody at the keyboard or mouse, one check a second is plenty.
             let time = ProcessInfo.processInfo.systemUptime
+            // Whatever the quick check might miss, the frame is never wrong for longer than this.
+            if time - lastFullLook > 5 { return update() }
             if time - lastCheck < 0.9, Self.secondsSinceInput > 5 { return }
             lastCheck = time
             let now = WindowList.glance(at: watched)
@@ -103,6 +106,7 @@ final class FrameController {
     /// One full look at the screen, and one decision.
     private func update() {
         lastGlance = nil
+        lastFullLook = ProcessInfo.processInfo.systemUptime
         if let front = frontApp {
             activeApp = front
             model.lastApp = front
@@ -119,7 +123,7 @@ final class FrameController {
             return rest("hidden: waiting for an active app", at: .resting)
         }
         guard let pack = model.frame(for: app.bundleIdentifier) else {
-            return rest("hidden: no frame for this app", at: .stopped)
+            return rest("hidden: no frame for process \(app.processIdentifier)", at: .stopped)
         }
 
         // Glance first. Anything that changes from here on, even while we work, will differ from it at the next check.
@@ -141,7 +145,7 @@ final class FrameController {
             report("on window \(target.id)")
         } else {
             panel.hide(fades: decision.fades)
-            report(target == nil ? "hidden: no window to frame" : "hidden: dragging, mouse is \(mouseIsDown ? "down" : "up")")
+            report(target == nil ? "hidden: no window to frame in process \(app.processIdentifier)" : "hidden: dragging, mouse is \(mouseIsDown ? "down" : "up")")
         }
         setPace(decision.needsFastChecks ? .fast : .resting)
         let nowWatched = windows.filter { $0.processID == app.processIdentifier && $0.layer == 0 }.map(\.id)

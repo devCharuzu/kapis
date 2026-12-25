@@ -62,18 +62,18 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     /// Opens the menu without a click. Right after launch, macOS may still be making room for the item in the
     /// menu bar, and a menu opened too early never appears. So wait for a place, then make sure it can be seen.
-    func showMenuWhenReady(tries: Int = 30) {
+    /// - Parameter otherwise: runs when there is no place for the item, as behind the notch of a crowded menu bar.
+    func showMenuWhenReady(tries: Int = 10, otherwise: @escaping () -> Void) {
         if popover.isShown, popover.contentViewController?.view.window?.occlusionState.contains(.visible) == true { return }
-        guard tries > 0 else { return }
         if popover.isShown {
             goesBack = false
             popover.close()
-        } else if isInMenuBar {
-            showMenu()
         }
+        guard tries > 0 else { return otherwise() }
+        if isInMenuBar { showMenu() }
         // A slow Mac needs a moment to draw it.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (popover.isShown ? 1.5 : 0.4)) { [weak self] in
-            self?.showMenuWhenReady(tries: tries - 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (popover.isShown ? 1.5 : 0.5)) { [weak self] in
+            self?.showMenuWhenReady(tries: tries - 1, otherwise: otherwise)
         }
     }
 

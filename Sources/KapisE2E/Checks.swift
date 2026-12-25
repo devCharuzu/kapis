@@ -334,20 +334,25 @@ final class Checks {
         shoot("full-screen")
         tell("fullscreen")
         pause(3)
-        expect("the frame returns after full screen", within: 5) { self.isFramed() }
+        expect("the frame returns after full screen", within: 8) { self.isFramed() }
         shoot("after-full-screen")
     }
 
     /// Stage 4's pass test: someone new changes the frame, quickly, with only the mouse.
     private func checkMenu() {
         guard CGPreflightPostEventAccess() else { return note("menu checks skipped: this session may not post clicks") }
+        // On macOS 26 and later, menu bar items belong to Control Center, which can keep one for a while after its
+        // app quits. A first launch has no old item, so wait for ours to go. The new one is ours too.
+        func items() -> Set<UInt32> { Set(shown().filter { $0.layer == 25 }.map(\.id)) }
+        _ = wait(8) { self.isFramed() }
+        pause(2)
+        let withKapis = items()
         run("/usr/bin/defaults", "delete", bundleID)
         kapis?.terminate()
         kapis?.waitUntilExit()
-        // Control Center needs a moment to take away the old item.
-        pause(1.5)
-        // On macOS 26 and later, menu bar items belong to Control Center. Ours is the one that appears with kapis.
-        let earlier = Set(shown().filter { $0.layer == 25 }.map(\.id))
+        if !wait(10, { items().count < withKapis.count }) { note("the old menu bar item stayed after kapis quit") }
+        pause(1)
+        let earlier = items()
         startKapis()
         currentFrame = "banig"
         expect("the menu opens by itself the first time", within: 10) { self.menu() != nil }
@@ -526,9 +531,10 @@ final class Checks {
                 .filter { ($0[kCGWindowOwnerPID] as? NSNumber)?.int32Value == kapis?.processIdentifier }
                 .map { "\($0[kCGWindowNumber] ?? "?") layer \($0[kCGWindowLayer] ?? "?") \(($0[kCGWindowBounds] as? [String: Any])?["Width"] ?? "?") wide" }
             let state = kapis?.isRunning == true ? "running" : "not running"
+            let tested = testWindow?.processIdentifier ?? 0
             let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
             let mouse = NSEvent.pressedMouseButtons == 0 ? "up" : "down"
-            return "no frame (kapis is \(state), \(front) is in front, mouse \(mouse), its windows: \(hidden.joined(separator: ", ")))"
+            return "no frame (kapis is \(state), \(front) is in front, the test window is process \(tested), mouse \(mouse), its windows: \(hidden.joined(separator: ", ")))"
         }
         guard let pack = library.frames.first(where: { $0.id == id ?? currentFrame }) else { return "no pack" }
         let layout = FrameLayout(pack: pack, dark: false, windowSize: window.bounds.size, cornerRadius: 20,

@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar = MenuBarController(model: model) { [weak self] in self?.settings.show() }
         if model.isFirstLaunch {
             // Point out where the app lives, as it has no Dock icon.
-            menuBar?.showMenuWhenReady()
+            menuBar?.showMenuWhenReady { [weak self] in self?.settings.show() }
         }
     }
 
