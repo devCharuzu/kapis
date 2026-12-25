@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// `frame.json`, exactly as an artist writes it. `FramePackLoader` turns it into a checked `FramePack`.
 struct FrameManifest: Decodable {

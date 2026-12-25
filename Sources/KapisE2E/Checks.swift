@@ -3,6 +3,9 @@ import KapisCore
 
 @MainActor
 final class Checks {
+    /// The parts share nothing, so CI runs them at the same time on separate machines.
+    enum Part: String { case frames, windows, apps, spaces }
+
     private struct Shown {
         let id: UInt32
         let pid: Int32
@@ -31,7 +34,7 @@ final class Checks {
                                userFolder: URL(fileURLWithPath: "/nonexistent"))
     }
 
-    func run() {
+    func run(_ part: Part) {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let version = ProcessInfo.processInfo.operatingSystemVersion
         note("macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion), "
@@ -42,21 +45,22 @@ final class Checks {
         set("frame", "-string", "postcard")
         startKapis()
 
-        checkFollowing()
-        checkEveryFrame()
-        checkSheetsAndSecondWindows()
-        checkMouse()
-        checkOtherApps()
-        checkRules()
-        checkMissionControl()
-        checkFullScreen()
-        checkCost()
-
-        // Closing the active app's window must clear the frame.
-        tell("activate")
-        expect("a frame before the last window closes") { self.isFramed() }
-        tell("hide")
-        expect("no frame once the window is gone") { self.panel() == nil }
+        switch part {
+        case .frames:
+            checkFollowing()
+            checkEveryFrame()
+            checkCost()
+        case .windows:
+            checkSheetsAndSecondWindows()
+            checkMouse()
+            checkLastWindow()
+        case .apps:
+            checkOtherApps()
+            checkRules()
+        case .spaces:
+            checkMissionControl()
+            checkFullScreen()
+        }
 
         kapis?.terminate()
         testWindow?.terminate()
@@ -282,6 +286,13 @@ final class Checks {
         pause(3)
         expect("the frame returns after full screen", within: 5) { self.isFramed() }
         shoot("after-full-screen")
+    }
+
+    private func checkLastWindow() {
+        tell("activate")
+        expect("a frame before the last window closes") { self.isFramed() }
+        tell("hide")
+        expect("no frame once the window is gone") { self.panel() == nil }
     }
 
     private func checkCost() {

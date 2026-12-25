@@ -1,0 +1,37 @@
+name: Report a problem
+description: The frame is in the wrong place, stuck, or something else is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A screenshot helps a lot.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app had the frame?
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: input
+    id: kapis
+    attributes:
+      label: kapis version
+      description: At the bottom of Settings.
+    validations:
+      required: true
+  - type: checkboxes
+    id: setup
+    attributes:
+      label: Your setup
+      options:
+        - label: More than one display
+        - label: Stage Manager is on
+        - label: Reduce Motion is on

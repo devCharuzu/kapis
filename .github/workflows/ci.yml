@@ -21,17 +21,26 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift test
 
-  app:
-    name: Build and unit tests
+  unit:
+    name: Unit tests (macOS)
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-      - name: Unit tests
-        run: swift test
+      - run: swift test
         env:
-          KAPIS_SNAPSHOTS: ${{ github.workspace }}/dist/snapshots
-      - name: Build the app and the checker
-        run: |
+          KAPIS_SNAPSHOTS: ${{ github.workspace }}/snapshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snapshots
+          path: snapshots
+
+  app:
+    name: Build the app
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
           scripts/build-app.sh
           scripts/build-dmg.sh
           swift build -c release --product KapisE2E --arch arm64 --arch x86_64
@@ -44,36 +53,32 @@ jobs:
           path: |
             dist/kapis-ci.tgz
             dist/*.dmg
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: snapshots
-          path: dist/snapshots
 
   # The one app built above, on each version of macOS that GitHub hosts.
   desktop:
-    name: Desktop check (${{ matrix.os }})
+    name: ${{ matrix.os }} ${{ matrix.part }}
     needs: app
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-15-intel, macos-26]
+        part: [frames, windows, apps, spaces]
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: app
       - run: tar -xzf kapis-ci.tgz
       - name: Drive real windows
-        run: ./KapisE2E run Kapis.app shots
+        run: ./KapisE2E run Kapis.app shots ${{ matrix.part }}
       - name: Report
         if: always()
         run: |
           # Shown on the run's page, so results can be read without opening the log.
-          while IFS= read -r line; do echo "::notice title=${{ matrix.os }}::$line"; done < shots/report.txt || true
+          while IFS= read -r line; do echo "::notice title=${{ matrix.os }} ${{ matrix.part }}::$line"; done < shots/report.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots-${{ matrix.os }}
+          name: shots-${{ matrix.os }}-${{ matrix.part }}
           path: shots

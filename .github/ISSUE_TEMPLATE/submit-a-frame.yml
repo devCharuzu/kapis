@@ -1,0 +1,37 @@
+name: Submit a frame
+description: Share a frame you made
+title: "Frame: "
+labels: [frame]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Frame name
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: Drop a ZIP of your frame folder here, and a screenshot of it around a window.
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: Name to credit
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I drew this myself, or I have permission to share every part of it.
+          required: true
+        - label: It has no characters, logos or art that belong to someone else.
+          required: true
+        - label: I agree to share it under CC BY 4.0, or the licence named in its frame.json.
+          required: true
+        - label: I added it to kapis and it worked on a large window and a small one.
+          required: true

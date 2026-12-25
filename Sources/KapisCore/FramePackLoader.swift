@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Reads and checks a frame folder. Packs come from strangers, so nothing in one is trusted.
 public enum FramePackLoader {

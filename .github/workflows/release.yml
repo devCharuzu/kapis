@@ -1,0 +1,61 @@
+name: Release
+
+# Push a tag such as v0.1.0. This makes a draft, so nothing is public until you press Publish.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag must match the VERSION file
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - run: swift test
+
+      - name: Add the signing certificate
+        if: env.CERTIFICATE != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          PASSWORD="$(uuidgen)"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          test -n "$IDENTITY"
+          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - run: scripts/build-app.sh
+      - run: scripts/build-dmg.sh
+
+      - name: Notarise
+        if: env.CERTIFICATE != ''
+        run: |
+          DMG="dist/Kapis-$(cat VERSION).dmg"
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$DMG"
+
+      - name: Make a draft release
+        run: |
+          NOTE=""
+          if [ -z "$CERTIFICATE" ]; then
+            NOTE="This build is not notarised. macOS blocks the first launch: open System Settings, then Privacy & Security, and choose Open Anyway."
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg --draft --generate-notes --title "kapis $(cat VERSION)" --notes "$NOTE"

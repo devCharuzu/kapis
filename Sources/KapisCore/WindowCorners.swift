@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// How round window corners are on each version of macOS, in points.
 public enum WindowCorners {

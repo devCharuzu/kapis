@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// A frame that passed every check and is safe to draw.
 public struct FramePack: Equatable, Sendable, Identifiable {

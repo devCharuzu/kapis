@@ -1,0 +1,16 @@
+name: Request a frame
+description: Tell us about a frame you would like to see
+title: "Request: "
+labels: [frame request]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: Describe the look, colours and mood. Please do not ask for characters or logos that belong to someone else.
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures that inspired it (optional)

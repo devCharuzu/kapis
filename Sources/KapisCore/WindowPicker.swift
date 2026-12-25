@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// One entry from the system's list of windows. Bounds use the system's own
 /// coordinates: (0, 0) is the main screen's top left corner and y goes down.
