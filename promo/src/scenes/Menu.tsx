@@ -2,8 +2,9 @@ import React from 'react';
 import {AbsoluteFill, Easing, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {Framed} from '../Framed';
 import {all} from '../layout';
+import {Pattern} from '../Pattern';
 import {Headline, Pointer, go, inOut} from '../parts';
-import {BEAT, deep, lagoon, lamp, mist, system} from '../theme';
+import {BEAT, deep, lagoon, lamp, mist, shell, system} from '../theme';
 
 /** The same order and places as the real menu (Sources/KapisUI/MenuView.swift), 1.85 times larger. */
 const S = 1.85;
@@ -30,6 +31,21 @@ const targets = clicks.map((c) => {
 	return {x: p.x + paneW * 0.56, y: p.y + paneH * 0.56};
 });
 
+/** The top of a Mac's screen, with the kapis icon in its place. */
+const MenuBar: React.FC<{glow: number}> = ({glow}) => (
+	<div style={{position: 'absolute', left: 0, right: 0, top: 0, height: 54, background: 'rgba(247,241,230,.16)', color: shell, fontFamily: system, fontSize: 25, display: 'flex', alignItems: 'center', gap: 36, padding: '0 34px'}}>
+		<span style={{fontWeight: 600}}>Safari</span>
+		{['File', 'Edit', 'View', 'History', 'Window', 'Help'].map((name) => <span key={name} style={{fontWeight: 500, opacity: 0.88}}>{name}</span>)}
+		<span style={{position: 'absolute', left: ICON - 32, top: 5, width: 64, height: 44, borderRadius: 10, background: `rgba(255,255,255,${0.26 * glow})`}} />
+		<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke={shell} strokeWidth="2" strokeLinejoin="round" style={{position: 'absolute', left: ICON - 16, top: 11}}>
+			<rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 3v18M3 12h18" /><path d="M12 12h9v4a5 5 0 0 1-5 5h-4z" fill={shell} />
+		</svg>
+		<span style={{position: 'absolute', right: 34, fontWeight: 500}}>Fri 9:41 AM</span>
+	</div>
+);
+/** Where the icon sits, across the screen. */
+const ICON = 1420;
+
 export const Menu: React.FC = () => {
 	const frame = useCurrentFrame();
 	const done = clicks.filter((c) => frame >= c.at);
@@ -37,22 +53,25 @@ export const Menu: React.FC = () => {
 	const picks = done.filter((c) => c.pick);
 	const lit = picks.at(-1)?.pick ?? 'banig';
 	const since = frame - (picks.at(-1)?.at ?? -100);
-	const spots = [{x: 560, y: 900}, ...targets];
+	const spots = [{x: 460, y: 760}, ...targets];
 	const times = [0, ...clicks.map((c) => c.at - 5)];
 	const move = {easing: inOut, extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 	const pressed = Math.max(...clicks.map((c) => interpolate(frame, [c.at - 5, c.at, c.at + 9], [0, 1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})));
 	const dark = lit === 'neon';
 	return (
 		<AbsoluteFill style={{background: `radial-gradient(1200px 900px at 30% 40%, ${lagoon}, ${deep})`}}>
-			<div style={{position: 'absolute', left: 520, top: 430, opacity: go(frame, 0, 12), transform: `scale(${since < 20 ? go(since, 0, 18, 1.05, 1) : go(frame, 0, 24, 0.94, 1)})`}}>
+			<Pattern color="#FFFFFF" opacity={0.045} />
+			<MenuBar glow={go(frame, 2, 10)} />
+			<div style={{position: 'absolute', left: 520, top: 470, opacity: go(frame, 0, 12), transform: `scale(${since < 20 ? go(since, 0, 18, 1.05, 1) : go(frame, 0, 24, 0.94, 1)})`}}>
 				<Framed id={lit} win={{w: 500, h: 350}} zoom={1.3} dark={dark} radius={18} />
 			</div>
-			<Headline text="One click." at={10} leave={BEAT * 7.4} size={128} color="#FFFFFF" style={{left: 118, right: 'auto', top: 812, textAlign: 'left'}} />
+			<Headline text="One click." at={10} leave={BEAT * 7.4} size={128} color="#FFFFFF" style={{left: 118, right: 'auto', top: 852, textAlign: 'left'}} />
 			<div style={{
-				position: 'absolute', left: 1020, top: 176, width: 420 * S, height: (16 + 28 + 16 + 28 + 12 + 234 + 16 + 24 + 16) * S, borderRadius: 22 * S,
+				position: 'absolute', left: ICON - 210 * S, top: 84, width: 420 * S, height: (16 + 28 + 16 + 28 + 12 + 234 + 16 + 24 + 16) * S, borderRadius: 22 * S,
 				background: '#F7F7F8', boxShadow: '0 50px 120px rgba(0,0,0,.45)', fontFamily: system, color: '#1D1D1F',
-				transform: `translateY(${go(frame, 4, 30, 90, 0)}px) scale(${go(frame, 4, 30, 0.94, 1)})`, opacity: go(frame, 4, 14),
+				transform: `scale(${go(frame, 4, 26, 0.72, 1, Easing.out(Easing.back(1.25)))})`, transformOrigin: '50% -16px', opacity: go(frame, 4, 8),
 			}}>
+				<div style={{position: 'absolute', left: 210 * S - 20, top: -18, width: 40, height: 20, background: '#F7F7F8', clipPath: 'polygon(50% 0, 100% 100%, 0 100%)'}} />
 				<img src={staticFile('wordmark.svg')} style={{position: 'absolute', left: 16 * S, top: 18 * S, height: 24 * S}} />
 				<div style={{position: 'absolute', right: 80 * S, top: 26 * S, display: 'flex', gap: 3 * S}}>
 					{[0, 1, 2].map((i) => <div key={i} style={{width: 3.4 * S, height: 3.4 * S, borderRadius: '50%', background: '#1D1D1F'}} />)}

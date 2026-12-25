@@ -147,7 +147,7 @@ export const Pane: React.FC<{box: Box; zoom: number; radius: number; dark: boole
 				<>
 					<div style={{position: 'absolute', inset: 0, height: z(44), background: bar}} />
 					{[0, 1, 2].map((i) => (
-						<div key={i} style={{position: 'absolute', left: z(20 + i * 19), top: z(16), width: z(12), height: z(12), borderRadius: '50%', background: strong}} />
+						<div key={i} style={{position: 'absolute', left: z(20 + i * 19), top: z(16), width: z(12), height: z(12), borderRadius: '50%', background: ['#FF5F57', '#FEBC2E', '#28C840'][i]}} />
 					))}
 					{bars.map(([x, y, w, h, colour], i) => (
 						<div key={i} style={{position: 'absolute', left: x < 1 ? box.w * x : z(x), top: z(y), width: box.w * w, height: z(h), borderRadius: z(9), background: colour}} />

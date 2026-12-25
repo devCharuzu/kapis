@@ -47,6 +47,8 @@ final class Checks {
             pause(0.5)
         }
         startTestWindow()
+        // The control: some virtual machines cannot leave full screen at all. Find that out before kapis runs.
+        let canLeaveFullScreen = part != .spaces || fullScreenAndBack()
         set("isOn", "-bool", "YES")
         set("frame", "-string", "postcard")
         startKapis()
@@ -65,7 +67,11 @@ final class Checks {
             checkRules()
         case .spaces:
             checkMissionControl()
-            checkFullScreen()
+            if canLeaveFullScreen {
+                checkFullScreen()
+            } else {
+                note("FULL SCREEN NOT TESTED: without kapis running, the test window could not leave full screen here either")
+            }
         case .menu:
             checkMenu()
         case .cost:
@@ -328,24 +334,33 @@ final class Checks {
     }
 
     private func checkFullScreen() {
-        // macOS ignores a request to leave full screen while it is still entering, and slow machines take their time.
-        // So wait for the window itself at each step, and never for the clock.
+        let returned = fullScreenAndBack {
+            self.expect("no frame in full screen") { self.panel() == nil }
+            self.shoot("full-screen")
+        }
+        expect("the test window leaves full screen", within: 1) { returned }
+        expect("the frame returns after full screen", within: 8) { self.isFramed() }
+        shoot("after-full-screen")
+    }
+
+    /// Puts the test window in full screen and takes it out again. False when it could not leave.
+    /// macOS ignores a request to leave while the window is still entering, and slow machines take their time.
+    /// So this waits for the window itself at each step, and never for the clock.
+    private func fullScreenAndBack(whileFull: () -> Void = {}) -> Bool {
         let screen = NSScreen.main!.frame.size
         func isFull() -> Bool { target()?.bounds.size == screen }
         tell("activate")
         pause(0.5)
         tell("fullscreen")
         expect("the test window enters full screen", within: 20) { isFull() }
-        expect("no frame in full screen") { self.panel() == nil }
         pause(3)
-        shoot("full-screen")
+        whileFull()
         for _ in 1...3 where isFull() {
             tell("fullscreen")
             _ = wait(10) { !isFull() }
         }
-        expect("the test window leaves full screen", within: 1) { !isFull() }
-        expect("the frame returns after full screen", within: 8) { self.isFramed() }
-        shoot("after-full-screen")
+        pause(1)
+        return !isFull()
     }
 
     /// Stage 4's pass test: someone new changes the frame, quickly, with only the mouse.

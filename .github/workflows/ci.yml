@@ -70,7 +70,7 @@ jobs:
       matrix:
         # xcode-27 is the label for macOS 27. GitHub no longer hosts macOS 14.
         os: [macos-15-intel, macos-26-intel, macos-26, xcode-27]
-        part: [frames, "windows mouse spaces menu", "cost apps"]
+        part: [frames, "windows mouse menu spaces", "cost apps"]
     steps:
       - uses: actions/download-artifact@v4
         with:

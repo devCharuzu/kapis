@@ -135,132 +135,240 @@ def boom():
     return fade(np.tanh(1.7 * y) * 0.8 + band(rng.normal(size=len(x)), 60, 900) * np.exp(-x * 9) * 0.35, 0.001, 0.3)
 
 
+def lead(freq, length=0.42):
+    """The tune: a soft plucked synth with a shell struck on top of it."""
+    x = t(length)
+    y = sum(np.sin(2 * np.pi * freq * k * x) / k * np.exp(-x * (3.5 + 2.6 * k)) for k in range(1, 9) if freq * k < 15000)
+    y += 0.5 * sum(np.sin(2 * np.pi * freq * 1.004 * k * x) / k * np.exp(-x * (3.5 + 3 * k)) for k in (1, 3, 5))
+    return fade(np.tanh(y * 0.9), 0.002, 0.06)
+
+
+def key(space=False):
+    """One key of a good keyboard: down, and softly up again."""
+    x = t(0.11)
+    pitch = rng.uniform(0.92, 1.1) * (0.72 if space else 1)
+    y = band(rng.normal(size=len(x)), 1500, 7500) * np.exp(-x * 330) * 0.8
+    y += np.sin(2 * np.pi * 235 * pitch * x) * np.exp(-x * 95) * 0.7 + np.sin(2 * np.pi * 1750 * pitch * x) * np.exp(-x * 260) * 0.22
+    up = band(rng.normal(size=len(x)), 2600, 9000) * np.exp(-np.maximum(x - 0.052, 0) * 520) * (x > 0.052) * 0.2
+    return fade(y + up, 0.0004, 0.02)
+
+
+# --- The plan, in seconds, as in src/Promo.tsx --------------------------------------------
+
+YOURS, MONTAGE, FITS, MENU, WALL, CLOSE = 4.0, 6.0, 14.0, 16.0, 20.0, 24.0
+QUIET = (8, 9)  # bars where the menu gets room to breathe
+RHYTHM = (0, 1, -1, 0, 1, 0, -1, 1)
+
+
+def typing(text, at, step, start, gain):
+    """`at` and `step` are in video frames, as in src/parts.tsx."""
+    for i, letter in enumerate(text):
+        add(dry, key(letter == " "), start + (at + i * step + RHYTHM[i % 8]) / 60, gain * rng.uniform(0.8, 1.1), pan=rng.uniform(-0.25, 0.25), send=0.12)
+
+
 # --- Harmony: one chord for each bar -------------------------------------------------------
 
 A, E, B, Cs = (("A1", ["A3", "C#4", "E4", "G#4", "B4"]), ("E1", ["G#3", "B3", "E4", "F#4", "D#5"]),
                ("B1", ["F#3", "B3", "C#4", "D#4", "G#4"]), ("C#2", ["G#3", "B3", "C#4", "E4", "D#5"]))
-chords = [A, B, Cs, A, E, B, Cs, Cs, A, E, B, A, B, E, E, E]
+chords = [A, B, Cs, A, E, B, Cs, A, E, B, A, B]
 runs = {"A1": ["E5", "A5", "B5", "C#6"], "E1": ["E5", "G#5", "B5", "F#5"], "B1": ["D#5", "F#5", "B5", "C#6"], "C#2": ["E5", "G#5", "B5", "D#6"]}
+# The tune leans ahead of the beat, always in the same way, which is what makes it stick. Steps are eighth notes.
+tune = {"A1": [(0, "E5"), (1.5, "G#5"), (3, "B5"), (4, "C#6"), (5.5, "B5"), (7, "G#5")],
+        "E1": [(0, "F#5"), (1.5, "G#5"), (3, "B5"), (4, "E6"), (6, "D#6"), (7, "B5")],
+        "B1": [(0, "D#5"), (1.5, "F#5"), (3, "B5"), (4, "C#6"), (5.5, "B5"), (7, "F#5")],
+        "C#2": [(0, "G#5"), (1.5, "B5"), (3, "C#6"), (4, "E6"), (6, "D#6"), (7, "C#6")]}
 
 for bar, (root, notes) in enumerate(chords):
     at = bar * BAR
-    if bar < 13:
-        cutoff = 620 if bar < 2 else 1500 if bar in (9, 10) else 2300
-        add(music, pad(notes, BAR + 0.28, cutoff), at, 0.26 if bar < 2 else 0.42, send=0.5, send_bus=music_wet)
-    if 2 <= bar < 13:
-        f = tone(root)
-        # On the off beats, with a push into the next bar.
-        for step in (1, 3, 5, 7, 7.5):
-            if bar in (9, 10) and step in (3, 7.5):
-                continue
-            add(music, bass(f if step != 7.5 else f * 1.5, 0.24), at + step * BEAT / 2, 0.17)
-        for step in range(8):
-            if bar in (9, 10) and step % 2:
-                continue
-            note = runs[root][(step * 3 + bar) % 4]
-            soft = 0.09 if bar in (2, 9, 10) else 0.135
-            add(music, shell(tone(note), 0.9, 0.55), at + step * BEAT / 2, soft, pan=np.sin(step * 2.1) * 0.7, send=0.7, send_bus=music_wet)
+    add(music, pad(notes, BAR + 0.28, 620 if bar < 2 else 1500 if bar in QUIET else 2300), at, 0.24 if bar < 2 else 0.38, send=0.5, send_bus=music_wet)
+    if bar < 2:
+        continue
+    f = tone(root)
+    for step in (1, 3, 5, 7, 7.5):
+        if bar not in QUIET or step in (1, 5, 7):
+            add(music, bass(f if step != 7.5 else f * 1.5, 0.24), at + step * BEAT / 2, 0.18)
+    if bar >= 3:
+        soft = 0.6 if bar in QUIET else 1
+        for step, note in tune[root]:
+            add(music, lead(tone(note)), at + step * BEAT / 2, 0.15 * soft, pan=0.12, send=0.45, send_bus=music_wet)
+            add(music, lead(tone(note) / 2, 0.3), at + step * BEAT / 2, 0.06 * soft, pan=-0.3, send=0.3, send_bus=music_wet)
+            add(music, shell(tone(note), 0.9, 0.6), at + step * BEAT / 2, 0.075 * soft, pan=0.3, send=0.8, send_bus=music_wet)
+    for step in range(8):
+        if bar not in QUIET or step % 2 == 0:
+            add(music, shell(tone(runs[root][(step * 3 + bar) % 4]) / 2, 0.6, 0.5), at + step * BEAT / 2, 0.055, pan=np.sin(step * 2.1) * 0.7, send=0.6, send_bus=music_wet)
 
 # --- Drums ------------------------------------------------------------------------------------
 
 kicks = []
-for beat in range(8, 52):
+for beat in range(8, 48):
     bar, step = divmod(beat, 4)
-    at = beat * BEAT
-    if bar in (9, 10) and step in (1, 3):
-        continue  # the menu gets room to breathe
-    kicks.append(at)
-    add(dry, kick(), at, 0.4)
-for beat in range(12, 52):
+    if bar in QUIET and step in (1, 3):
+        continue
+    kicks.append(beat * BEAT)
+    add(dry, kick(), beat * BEAT, 0.4)
+for beat in range(12, 48):
     bar, step = divmod(beat, 4)
     if step in (1, 3):
-        add(dry, clap(), beat * BEAT, 0.3 if bar not in (9, 10) else 0.17, send=0.3)
-for eighth in range(24, 104):
-    bar = eighth // 8
-    at = eighth * BEAT / 2
+        add(dry, clap(), beat * BEAT, 0.17 if bar in QUIET else 0.3, send=0.3)
+for eighth in range(24, 96):
+    at, quiet = eighth * BEAT / 2, eighth // 8 in QUIET
     add(dry, hat(0.07 if eighth % 2 else 0.03), at, 0.24 if eighth % 2 else 0.12, pan=0.25)
-    if bar not in (9, 10):
+    if not quiet:
         add(dry, hat(0.02, 9500), at + BEAT / 4, 0.11, pan=-0.35)
+# Short rolls lead into the flight, the resizing, and the close.
+for end in (12.0, 14.0, 24.0):
+    for k in range(6):
+        add(dry, clap(), end - 0.75 + k * 0.125, 0.05 + k * 0.032, send=0.2)
 
-# --- Same: a clock that never changes ------------------------------------------------------
+# --- Same: a line that types itself ----------------------------------------------------------
 
-for beat in range(1, 7):
-    add(dry, snap(1.5), beat * BEAT, 0.07, send=0.4)
-add(dry, whoosh(0.9, 200, 2600), 2.9, 0.13, send=0.3)
+typing("Every Mac window looks the same.", 24, 3.6, 0, 0.3)
+marked = (24 + 9 * 3.6 + 6) / 60
+add(dry, whoosh(0.26, 900, 5200, 0.6), marked, 0.12, send=0.2)
+add(dry, shell(tone("B5"), 1.4), marked + 0.12, 0.1, send=0.9)
+add(dry, whoosh(0.9, 200, 2600), 2.95, 0.13, send=0.3)
 x = np.linspace(0, 1, int(1.0 * SR))
 rise = band(rng.normal(size=(len(x), 2)), 700, 9000) * (x ** 3)[:, None]
 rise += (np.sin(2 * np.pi * np.cumsum(np.geomspace(180, 740, len(x))) / SR) * x ** 2 * 0.5)[:, None]
 rise[-int(0.05 * SR):] *= np.linspace(1, 0, int(0.05 * SR))[:, None]
-add(dry, rise, 2.94, 0.15, send=0.35)
+add(dry, rise, YOURS - 1.06, 0.17, send=0.35)
 
 # --- Yours: the frame snaps together -------------------------------------------------------
 
-add(dry, boom(), 4.0, 0.46, send=0.12)
+add(dry, boom(), YOURS, 0.46, send=0.12)
 reveal = 54 / 60
 for i in range(4):
-    add(dry, snap(0.9 + i * 0.09), 4.0 + (i * 0.09 + 0.1) * reveal, 0.34, pan=(-.6, .6, .6, -.6)[i], send=0.3)
+    add(dry, snap(0.9 + i * 0.09), YOURS + (i * 0.09 + 0.1) * reveal, 0.36, pan=(-.6, .6, .6, -.6)[i], send=0.3)
 for i in range(13):
-    add(dry, snap(1.5 + i * 0.075), 4.0 + (0.47 + i * 0.029) * reveal, 0.075 + i * 0.006, pan=(-1) ** i * 0.6, send=0.35)
+    add(dry, snap(1.5 + i * 0.075), YOURS + (0.47 + i * 0.029) * reveal, 0.08 + i * 0.006, pan=(-1) ** i * 0.6, send=0.35)
 for i, n in enumerate(("C#5", "G#5", "B5", "E6")):
-    add(dry, shell(tone(n), 1.8), 4.97 + i * 0.012, 0.15, pan=(i - 1.5) * 0.4, send=0.9)
+    add(dry, shell(tone(n), 1.8), YOURS + 0.97 + i * 0.012, 0.15, pan=(i - 1.5) * 0.4, send=0.9)
 
-# --- Montage: something new on every beat --------------------------------------------------
+# --- Montage: six frames in places of their own, a second each ------------------------------
 
-for i in range(16):
-    at = 6 + i * BEAT
-    root = chords[int(at // BAR)][0]
-    note = runs[root][i % 4]
-    add(dry, whoosh(0.2, 900, 7000, 0.75), at - 0.15, 0.13, send=0.15)
-    add(dry, snap(1.05 + (i % 4) * 0.08), at, 0.22, pan=(-.35, .35)[i % 2], send=0.2)
-    add(dry, shell(tone(note), 1.1), at, 0.2, pan=(.4, -.4)[i % 2], send=0.8)
+for i in range(6):
+    at = MONTAGE + i
+    if i:
+        add(dry, whoosh(0.36, 300, 5200, 0.6), at - 0.06, 0.19, pan=(0, .4, 0, 0, -.4, 0)[i], send=0.2)
+    add(dry, snap(0.9 + i * 0.06), at + (0.13 if i else 0), 0.26, send=0.25)
+# Mercury: light runs along the metal.
+for k in range(7):
+    add(dry, shell(tone("B5") * (1 + k * 0.19), 1.1, 1.4), MONTAGE + 0.12 + k * 0.05, 0.05, pan=-0.6 + k * 0.2, send=0.9)
+# Gilded: the lamp is switched on.
+add(dry, click(), MONTAGE + 1 + 8 / 60, 0.5, send=0.15)
+for k, n in enumerate(("E5", "G#5", "B5")):
+    add(dry, shell(tone(n), 1.5), MONTAGE + 1.2 + k * 0.07, 0.1, pan=(k - 1) * 0.4, send=0.9)
+
+
+# Neon: two stutters, then it hums.
+def buzz(length):
+    x = t(length)
+    y = sum(np.sin(2 * np.pi * 120 * k * x + k) / k for k in (1, 2, 3, 5, 7, 9, 12, 16))
+    return fade(band(y, 300, 5200) * (0.8 + 0.2 * np.sin(2 * np.pi * 31 * x)), 0.002, 0.03)
+
+
+add(dry, buzz(0.05), MONTAGE + 2 + 5 / 60, 0.13, send=0.2)
+add(dry, buzz(0.66), MONTAGE + 2 + 13 / 60, 0.055, send=0.2)
+add(dry, snap(1.7), MONTAGE + 2 + 13 / 60, 0.2, send=0.3)
+# Parol: small bells as it swings.
+for k, n in enumerate(("G#5", "B5", "E6", "D#6", "B5")):
+    add(dry, shell(tone(n), 1.5, 0.7), MONTAGE + 3.2 + k * 0.13, 0.09, pan=0.6 * (-1) ** k, send=1.0)
+# Candy: it lands, bounces, and the sprinkles fly.
+land = MONTAGE + 4 + 13 / 60
+add(dry, boom(), land, 0.2, send=0.1)
+add(dry, snap(0.6), land, 0.5, send=0.25)
+add(dry, snap(0.8), land + 15 / 60, 0.22, send=0.25)
+for k in range(16):
+    add(dry, snap(1.7 + rng.uniform(0, 1.1)), land + 0.04 + 0.5 * (k / 16) ** 1.5, 0.05, pan=rng.uniform(-0.9, 0.9), send=0.35)
+# Tide: one soft wave.
+add(dry, whoosh(1.0, 350, 3000, 0.4), MONTAGE + 5, 0.2, send=0.4)
+
+# --- The other frames fly past, and the count runs up ----------------------------------------
+
+
+def bezier(x, x1=0.4, y1=0.05, x2=0.75, y2=0.9):
+    """The same curve as in src/scenes/Montage.tsx."""
+    u = np.linspace(0, 1, 4001)
+    return np.interp(x, 3 * (1 - u) ** 2 * u * x1 + 3 * (1 - u) * u ** 2 * x2 + u ** 3, 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u ** 2 * y2 + u ** 3)
+
+
+times = np.arange(113) / 60
+travel = bezier(times / (112 / 60)) * (19 * 640 + 900)
+for i in range(19):
+    at = MONTAGE + 6 + times[np.argmax(travel > i * 640 + 620)]
+    add(dry, snap(1.0 + i * 0.05), at, 0.2, pan=0.6 * np.cos(i * 2.4 + 0.5), send=0.2)
+    if i % 2 == 0:
+        add(dry, whoosh(0.22, 500, 5500, 0.6), at - 0.05, 0.09, pan=0.8 * np.cos(i * 2.4 + 0.5), send=0.2)
+for k, n in enumerate(("B5", "E6", "G#6")):
+    add(dry, shell(tone(n), 1.4), at + k * 0.03, 0.14, pan=(k - 1) * 0.4, send=0.9)
 
 # --- Fits: the window stretches and settles ------------------------------------------------
 
-for at, length in ((14.0, 1.0), (15.0, 1.0), (16.0, 1.0), (17.0, 0.7)):
-    add(dry, whoosh(length, 260, 3000, 0.5), at, 0.14, send=0.25)
-    # The tiles refit as it goes.
-    for k in range(9):
-        u = (k + 1) / 10
+for k0, at in enumerate((FITS, FITS + 0.625, FITS + 1.25)):
+    add(dry, whoosh(0.6, 260, 3400, 0.5), at, 0.17, send=0.25)
+    for k in range(7):
+        u = (k + 1) / 8
         bend = 0.5 + 0.5 * np.sign(u - .5) * abs(2 * u - 1) ** 0.42
-        add(dry, snap(1.7 + 0.08 * k), at + bend * length, 0.05, pan=(u - .5) * 1.2, send=0.25)
+        add(dry, snap(1.7 + 0.09 * k), at + bend * 0.625, 0.065, pan=(u - .5) * 1.2, send=0.25)
 
 # --- Menu: four clicks ----------------------------------------------------------------------
 
-add(dry, whoosh(0.5, 300, 4200, 0.5), 17.95, 0.13, send=0.3)
-for beats, pick in ((1.5, None), (3, "A5"), (5, None), (6, "B5")):
-    at = 18 + beats * BEAT
-    add(dry, click(), at - 0.02, 0.5)
+add(dry, whoosh(0.4, 300, 4200, 0.45), MENU, 0.13, send=0.3)
+add(dry, snap(0.8), MENU + 0.1, 0.2, send=0.3)
+for beats, pick in ((1.5, None), (3, "B5"), (5, None), (6, "F#5")):
+    at = MENU + beats * BEAT
+    add(dry, click(), at - 0.02, 0.55)
     if pick:
-        add(dry, snap(1.0), at + 0.02, 0.2, send=0.25)
+        add(dry, snap(1.0), at + 0.02, 0.22, send=0.25)
         for k, r in enumerate((1, 1.5, 2)):
-            add(dry, shell(tone(pick) * r, 1.6), at + 0.03 + k * 0.045, 0.13, pan=(k - 1) * 0.5, send=0.9)
-    else:
-        add(dry, shell(tone("E5"), 0.5, 0.4), at, 0.06, send=0.5)
+            add(dry, shell(tone(pick) * r, 1.6), at + 0.03 + k * 0.045, 0.14, pan=(k - 1) * 0.5, send=0.9)
 
-# --- Wall ---------------------------------------------------------------------------------------
+# --- Wall: 26 frames. All free. ----------------------------------------------------------------
 
-add(dry, boom(), 22.0, 0.34, send=0.1)
-add(dry, whoosh(1.5, 220, 5200, 0.3), 21.85, 0.2, send=0.35)
-add(dry, whoosh(0.35, 500, 5000), 24.3, 0.1, send=0.3)
-add(dry, rise, 24.94, 0.1, send=0.35)
+add(dry, boom(), WALL, 0.32, send=0.1)
+add(dry, whoosh(1.5, 220, 5200, 0.3), WALL - 0.15, 0.2, send=0.35)
+stamp = WALL + 2.5
+add(dry, whoosh(0.3, 400, 6000, 0.85), stamp - 0.24, 0.2, send=0.2)
+add(dry, boom(), stamp + 0.05, 0.34, send=0.15)
+add(dry, snap(0.62), stamp + 0.05, 0.6, send=0.35)
+for k, n in enumerate(("B5", "E6", "G#6", "B6")):
+    add(dry, shell(tone(n), 1.8), stamp + 0.09 + k * 0.05, 0.15, pan=(k - 1.5) * 0.4, send=0.9)
+add(dry, rise, CLOSE - 1.06, 0.12, send=0.35)
 
-# --- Close: nine panes, then the light ------------------------------------------------------
+# --- Close: nine panes, the light, and the link -----------------------------------------------
 
-add(dry, boom(), 26.0, 0.42, send=0.15)
-add(dry, whoosh(0.7, 200, 3000, 0.25), 25.95, 0.14, send=0.3)
-scale = ["E4", "G#4", "B4", "D#5", "E5", "F#5", "G#5", "B5", "D#6"]
-for i, n in enumerate(scale):
-    at = 26 + (14 + i * 7.5 + 5) / 60
+add(dry, boom(), CLOSE, 0.42, send=0.15)
+add(dry, whoosh(0.7, 200, 3000, 0.25), CLOSE - 0.05, 0.14, send=0.3)
+for i, n in enumerate(("E4", "G#4", "B4", "D#5", "E5", "F#5", "G#5", "B5", "D#6")):
+    at = CLOSE + (14 + i * 7.5 + 5) / 60
     add(dry, snap(1.1 + i * 0.05), at, 0.13, pan=(i % 3 - 1) * 0.5, send=0.3)
-    add(dry, shell(tone(n), 1.6, 0.8), at, 0.12, pan=(i % 3 - 1) * 0.6, send=0.9)
-light = 26 + 90 / 60
-add(dry, pad(["E2", "E3", "B3", "E4", "G#4", "F#4", "D#5"], 4.5, 2600), light - 0.05, 0.36, send=0.7)
-add(dry, bass(tone("E1"), 2.6), light, 0.22)
+    add(dry, shell(tone(n), 1.6, 0.8), at, 0.13, pan=(i % 3 - 1) * 0.6, send=0.9)
+light = CLOSE + 1.5
+add(dry, pad(["E2", "E3", "B3", "E4", "G#4", "F#4", "D#5"], 6.4, 2400), light - 0.05, 0.3, send=0.7)
+add(dry, bass(tone("E1"), 2.6), light, 0.2)
 for i, n in enumerate(("E5", "B5", "E6", "G#6", "B6")):
     add(dry, shell(tone(n), 3.2), light + i * 0.055, 0.17 - i * 0.015, pan=(i - 2) * 0.35, send=1.0)
-add(dry, whoosh(0.6, 300, 3600, 0.45), 28.0, 0.09, send=0.4)
-for at, n in ((28.68, "G#5"), (29.17, "B5"), (29.22, "E6")):
-    add(dry, shell(tone(n), 2.4, 0.6), at, 0.07, send=1.0)
+add(dry, whoosh(0.55, 300, 3600, 0.45), CLOSE + 1.95, 0.09, send=0.4)
+# The tune once more, slowly, under the tagline.
+for step, n in ((0, "F#5"), (1.5, "G#5"), (3, "B5"), (4, "E6")):
+    add(dry, shell(tone(n), 2.2, 0.6), CLOSE + 2.4 + step * 0.2, 0.09, pan=0.2, send=1.0)
+bar_in = CLOSE + 232 / 60
+add(dry, whoosh(0.3, 400, 4200, 0.7), bar_in - 0.05, 0.1, send=0.3)
+add(dry, snap(0.9), bar_in + 0.08, 0.2, send=0.3)
+typing("github.com/devCharuzu/kapis/releases", 246, 2.7, CLOSE, 0.34)
+# A light beat under the typing keeps it moving.
+for k in range(4):
+    kicks.append(28 + k * BEAT)
+    add(dry, kick(0.7), 28 + k * BEAT, 0.24)
+    add(dry, hat(0.05), 28.25 + k * BEAT, 0.13, pan=0.25)
+done = CLOSE + (246 + 35 * 2.7 + 1) / 60
+add(dry, snap(1.2), done + 0.14, 0.22, send=0.3)
+add(dry, shell(tone("B5"), 1.2), done + 0.14, 0.13, send=0.8)
+press = CLOSE + 384 / 60
+add(dry, click(), press - 0.02, 0.6)
+add(dry, boom(), press, 0.3, send=0.2)
+for i, n in enumerate(("E4", "B4", "E5", "G#5", "B5", "E6", "G#6")):
+    add(dry, shell(tone(n), 3.0), press + 0.02 + i * 0.035, 0.15, pan=(i - 3) * 0.25, send=1.0)
 
 # --- Mix -----------------------------------------------------------------------------------------
 
@@ -284,7 +392,7 @@ def reverb(x):
 mix = dry + music * duck[:, None] + reverb(wet) * 0.42 + reverb(music_wet) * duck[:, None] * 0.34
 mix = band(mix, 28)
 mix = np.tanh(mix * 1.55) / 1.2
-end = int(0.9 * SR)
+end = int(0.5 * SR)
 mix[-end:] *= (np.cos(np.linspace(0, np.pi, end)) * .5 + .5)[:, None]
 mix *= 0.7 / np.abs(mix).max()  # about -14 LUFS, the usual level online
 out = Path(__file__).resolve().parent / "public/sound.wav"

@@ -17,7 +17,7 @@ import {Wall} from './scenes/Wall';
 import {Yours} from './scenes/Yours';
 
 /** Lengths in bars. make-sound.py uses the same plan. */
-const plan: [React.FC, number][] = [[Same, 2], [Yours, 1], [Montage, 4], [Fits, 2], [Menu, 2], [Wall, 2], [Close, 3]];
+const plan: [React.FC, number][] = [[Same, 2], [Yours, 1], [Montage, 4], [Fits, 1], [Menu, 2], [Wall, 2], [Close, 4]];
 export const LENGTH = plan.reduce((sum, [, bars]) => sum + bars, 0) * BAR;
 
 export const Promo: React.FC<{sound: boolean}> = ({sound}) => {
