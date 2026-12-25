@@ -39,7 +39,13 @@ enum FramePreview {
             small.draw(picture, in: CGRect(x: (size.width - shown.width) / 2, y: (size.height - shown.height) / 2,
                                            width: shown.width, height: shown.height))
         }
-        let image = small.makeImage().map { NSImage(cgImage: $0, size: size) } ?? NSImage(size: size)
+        let image = NSImage(size: size)
+        if let picture = small.makeImage() {
+            // Two pixels for each point, whatever screen kapis started on.
+            let sharp = NSBitmapImageRep(cgImage: picture)
+            sharp.size = size
+            image.addRepresentation(sharp)
+        }
         finished[key] = image
         return image
     }
@@ -58,7 +64,7 @@ enum FramePreview {
         FrameLayout(pack: pack, dark: dark, windowSize: window, cornerRadius: 20, pixelsPerPoint: 2)
     }
 
-    static func draw(_ layout: FrameLayout, in context: CGContext, store: PictureStore = .shared) {
+    static func draw(_ layout: FrameLayout, in context: CGContext, store: PictureStore) {
         let height = layout.size.height
         func flip(_ rect: CGRect) -> CGRect {
             CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)

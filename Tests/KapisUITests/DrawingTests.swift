@@ -50,7 +50,7 @@ final class DrawingTests: XCTestCase {
             layers.root.frame = CGRect(origin: .zero, size: layout.size)
             layers.draw(layout, style: pack.style, pixelsPerPoint: 2)
             let live = try bitmap(layout.size) { layers.root.render(in: $0) }
-            let preview = try bitmap(layout.size) { FramePreview.draw(layout, in: $0) }
+            let preview = try bitmap(layout.size) { FramePreview.draw(layout, in: $0, store: .shared) }
             try save(live, "layers-\(pack.id)")
 
             var different = 0
