@@ -22,6 +22,20 @@ final class FramePackLoaderTests: XCTestCase {
         XCTAssertEqual(try pack.load().light.overlays.first?.offset, CGPoint(x: 2, y: -4))
     }
 
+    /// Follows docs/make-your-own-frame.md to the letter: its example, at the sizes in its table.
+    func testTheGuideExampleWorks() throws {
+        let guide = try String(contentsOf: framesFolder.deletingLastPathComponent()
+            .appendingPathComponent("docs/make-your-own-frame.md"), encoding: .utf8)
+        let example = try XCTUnwrap(guide.components(separatedBy: "```json\n").dropFirst().first?
+            .components(separatedBy: "```").first)
+        let builder = try PackBuilder()
+        for corner in ["top-left", "top-right", "bottom-right", "bottom-left"] { try builder.png("\(corner).png", 160, 160) }
+        for edge in ["top", "bottom"] { try builder.png("\(edge).png", 16, 80) }
+        for edge in ["left", "right"] { try builder.png("\(edge).png", 80, 16) }
+        try Data(example.utf8).write(to: builder.folder.appendingPathComponent("frame.json"))
+        XCTAssertEqual(try FramePackLoader.load(builder.folder).name, "My Frame")
+    }
+
     func testDarkVersionReplacesOnlyWhatItNames() throws {
         let builder = try PackBuilder()
         try builder.png("night.png", 80, 80)

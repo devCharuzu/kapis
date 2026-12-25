@@ -1,0 +1,41 @@
+# Testing
+
+## Checked by machine
+
+`swift test` covers the parts with no window on screen: reading and refusing frame packs, laying out tiles at every size, choosing the window, and deciding when to show or hide. It also draws every frame, the menu and the settings.
+
+`KapisE2E` checks the finished app from outside. It opens real windows in another process, moves them, clicks and drags, and reads the system's window list to see where the frame is. CI builds the app once, then runs that same build on macOS 15 (Intel and Apple silicon), 26 and 27.
+
+| Part | What it checks |
+| --- | --- |
+| `frames` | The frame follows moves and size changes. All five frames, and the thin size, fit. Processor use at rest is under 1%, and memory is under 80 MB. |
+| `windows` | Sheets, a second window, and closing the last window. |
+| `mouse` | Clicks inside the frame, dragging by the title bar, and resizing from the edges and corners. |
+| `apps` | Finder, Safari and the other browsers and editors on the machine. Switching off, and an app set to no frame. |
+| `spaces` | Mission Control and full screen. |
+
+To run it on your own Mac, close your other windows first. It moves the mouse, and replaces your kapis settings.
+
+```bash
+scripts/build-app.sh && swift build -c release --product KapisE2E
+```
+
+```bash
+"$(swift build -c release --show-bin-path)/KapisE2E" run dist/Kapis.app shots frames
+```
+
+## Still needs a person with a Mac
+
+GitHub's machines cannot check these. Go through them before each release.
+
+- [ ] macOS 14. GitHub no longer hosts it, so only the compiler checks that kapis uses nothing newer.
+- [ ] Two displays with different sharpness, and unplugging one while in use
+- [ ] Split view, Stage Manager, and swiping between Spaces
+- [ ] A window touching the screen edge, menu bar or Dock
+- [ ] Picture-in-picture video in front of a framed window
+- [ ] An Office app
+- [ ] Screen sharing, with the setting to hide the frame on and off
+- [ ] Reduce Motion on: the frame appears and disappears without fading
+- [ ] Sleep, wake, log out and switching users
+- [ ] Open at login, from the Applications folder
+- [ ] One working day with no stuck or misplaced frame
