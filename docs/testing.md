@@ -26,6 +26,12 @@ scripts/build-app.sh && swift build -c release --product KapisE2E
 "$(swift build -c release --show-bin-path)/KapisE2E" run dist/Kapis.app shots frames
 ```
 
+kapis notes why the frame shows or hides in the system log. A failed check prints the last few notes, and you can read them yourself:
+
+```bash
+log show --last 5m --style compact --predicate 'subsystem == "io.github.devcharuzu.kapis"'
+```
+
 ## Still needs a person with a Mac
 
 GitHub's machines cannot check these. Go through them before each release.

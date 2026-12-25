@@ -27,6 +27,14 @@ body:
       description: At the bottom of Settings.
     validations:
       required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: What kapis noted (optional)
+      description: |
+        Right after the problem, open Terminal and paste this. It lists when the frame showed or hid, and why. It has no window names or contents.
+        `log show --last 5m --style compact --predicate 'subsystem == "io.github.devcharuzu.kapis"'`
+      render: text
   - type: checkboxes
     id: setup
     attributes:
