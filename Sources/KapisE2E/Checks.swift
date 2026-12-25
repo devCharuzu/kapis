@@ -571,6 +571,8 @@ final class Checks {
             let detail = misfit() ?? "the frame fits \(target()?.bounds ?? .zero)"
             print("FAIL  \(name): \(detail)")
             print("      kapis says: \(reasons())")
+            print("      windows of the test app: " + shown().filter { $0.pid == testWindow?.processIdentifier }
+                .map { "\($0.id) layer \($0.layer) alpha \($0.alpha) \($0.bounds)" }.joined(separator: "; "))
             print("      windows above the desktop: " + shown().filter { (1...23).contains($0.layer) }
                 .map { "\($0.owner) layer \($0.layer) alpha \($0.alpha) \($0.bounds)" }.joined(separator: "; "))
             failures.append("\(name): \(detail)")

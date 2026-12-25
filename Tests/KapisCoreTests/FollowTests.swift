@@ -78,6 +78,11 @@ final class WindowPickerTests: XCTestCase {
         XCTAssertFalse(isInPlace([parent]))
     }
 
+    func testLooksPastAnEmptyWindowLeftFromFullScreen() {
+        XCTAssertEqual(pick([window(1, 0, 0, 1440, 900), window(2, 200, 200, 640, 400)]), 2)
+        XCTAssertNil(pick([window(1, 520, 300, 400, 300), window(2, 0, 0, 1440, 900)]), "a sheet in full screen")
+    }
+
     func testFullScreenOnASecondDisplay() {
         let second = CGRect(x: 1440, y: -200, width: 1920, height: 1080)
         XCTAssertNil(pick([window(1, 1440, -200, 1920, 1080)], screens: [screen, second]))
