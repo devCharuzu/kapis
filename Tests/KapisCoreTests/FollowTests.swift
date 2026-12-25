@@ -40,6 +40,7 @@ final class WindowPickerTests: XCTestCase {
     func testNoFrameInFullScreenOrSplitView() {
         XCTAssertNil(pick([window(1, 0, 0, 1440, 900)]))
         XCTAssertNil(pick([window(1, 0, 0, 720, 900)]), "left half of split view")
+        XCTAssertNil(pick([window(1, 520, 300, 400, 300), window(2, 0, 0, 1440, 900)]), "a sheet in full screen")
         XCTAssertNil(pick([window(1, 0, 25, 1440, 875)]), "no room on any side")
         XCTAssertEqual(pick([window(1, 0, 25, 720, 875)]), 1, "tiled beside another window: the inner side still shows")
         XCTAssertEqual(pick([window(1, 0, 25, 1440, 800)]), 1, "the Dock leaves room below")
@@ -76,11 +77,6 @@ final class WindowPickerTests: XCTestCase {
         XCTAssertFalse(isInPlace([frame, other, parent]))
         XCTAssertFalse(isInPlace([parent, frame]))
         XCTAssertFalse(isInPlace([parent]))
-    }
-
-    func testLooksPastAnEmptyWindowLeftFromFullScreen() {
-        XCTAssertEqual(pick([window(1, 0, 0, 1440, 900), window(2, 200, 200, 640, 400)]), 2)
-        XCTAssertNil(pick([window(1, 520, 300, 400, 300), window(2, 0, 0, 1440, 900)]), "a sheet in full screen")
     }
 
     func testFullScreenOnASecondDisplay() {

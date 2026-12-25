@@ -45,15 +45,12 @@ public enum WindowPicker {
                 && $0.bounds.width >= FrameLayout.minimumWindow.width
                 && $0.bounds.height >= FrameLayout.minimumWindow.height
         }
-        func fillsScreen(_ window: WindowInfo) -> Bool { screens.contains { fills(window.bounds, screen: $0) } }
-        // After full screen, an app can keep an empty window the size of the screen in front. Look past it.
-        guard let front = candidates.firstIndex(where: { !fillsScreen($0) }) else { return nil }
-        var chosen = candidates[front]
+        guard var chosen = candidates.first else { return nil }
         // A sheet is its own window, centred in front of its parent. Frame the parent.
-        for behind in candidates[(front + 1)...] where isSheet(chosen.bounds, of: behind.bounds) {
+        for behind in candidates.dropFirst() where isSheet(chosen.bounds, of: behind.bounds) {
             chosen = behind
         }
-        guard !fillsScreen(chosen) else { return nil }
+        guard !screens.contains(where: { fills(chosen.bounds, screen: $0) }) else { return nil }
         return TargetWindow(id: chosen.id, bounds: chosen.bounds)
     }
 

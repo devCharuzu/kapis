@@ -328,12 +328,22 @@ final class Checks {
     }
 
     private func checkFullScreen() {
+        // macOS ignores a request to leave full screen while it is still entering, and slow machines take their time.
+        // So wait for the window itself at each step, and never for the clock.
+        let screen = NSScreen.main!.frame.size
+        func isFull() -> Bool { target()?.bounds.size == screen }
+        tell("activate")
+        pause(0.5)
         tell("fullscreen")
-        pause(3)
+        expect("the test window enters full screen", within: 20) { isFull() }
         expect("no frame in full screen") { self.panel() == nil }
-        shoot("full-screen")
-        tell("fullscreen")
         pause(3)
+        shoot("full-screen")
+        for _ in 1...3 where isFull() {
+            tell("fullscreen")
+            _ = wait(10) { !isFull() }
+        }
+        expect("the test window leaves full screen", within: 1) { !isFull() }
         expect("the frame returns after full screen", within: 8) { self.isFramed() }
         shoot("after-full-screen")
     }
