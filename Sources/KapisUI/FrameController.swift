@@ -79,7 +79,7 @@ final class FrameController {
 
     /// The timer's check. At rest nearly every one finds nothing new, so it looks for changes before doing any work.
     private func check() {
-        if pace == .resting, let lastGlance {
+        if pace == .resting, let lastGlance, frontApp.map({ $0 == activeApp }) ?? true {
             // Windows seldom change by themselves. With nobody at the keyboard or mouse, one check a second is plenty.
             let time = ProcessInfo.processInfo.systemUptime
             if time - lastCheck < 0.9, Self.secondsSinceInput > 5 { return }
@@ -99,19 +99,23 @@ final class FrameController {
     /// One full look at the screen, and one decision.
     private func update() {
         lastGlance = nil
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
-            // While our own menu or settings are in front, the frame stays where it was.
+        if let front = frontApp {
             activeApp = front
             model.lastApp = front
         }
         showCurrentApp()
 
-        guard !isAway, let app = activeApp, !app.isTerminated, let pack = model.frame(for: app.bundleIdentifier) else {
-            machine = FollowMachine()
-            panel.hide(fades: false)
-            report(isAway ? "hidden: the screen is asleep or locked" : "hidden: no frame for this app")
-            // Nothing to follow. A notification will wake us.
-            return setPace(.stopped)
+        guard !isAway, model.rules.isOn else {
+            // Nothing can change until a notification or a setting wakes us.
+            return rest(isAway ? "hidden: the screen is asleep or locked" : "hidden: frames are off", at: .stopped)
+        }
+        guard let app = activeApp, !app.isTerminated else {
+            // macOS does not always send word of the next active app, as when kapis has just started, or a
+            // helper such as Mission Control's launcher was in front for a moment. So keep looking for it.
+            return rest("hidden: waiting for an active app", at: .resting)
+        }
+        guard let pack = model.frame(for: app.bundleIdentifier) else {
+            return rest("hidden: no frame for this app", at: .resting)
         }
 
         // Glance first. Anything that changes from here on, even while we work, will differ from it at the next check.
@@ -119,9 +123,7 @@ final class FrameController {
         let windows = WindowList.read()
         let screens = WindowList.screens
         if WindowPicker.isMissionControlOpen(in: windows, screens: screens, processName: WindowList.processName) {
-            panel.hide(fades: false)
-            report("hidden: Mission Control")
-            return setPace(.resting)
+            return rest("hidden: Mission Control", at: .resting)
         }
         let target = WindowPicker.target(in: windows, activeProcess: app.processIdentifier, screens: screens)
         let mouseIsDown = NSEvent.pressedMouseButtons & 1 == 1
@@ -141,6 +143,24 @@ final class FrameController {
         let nowWatched = windows.filter { $0.processID == app.processIdentifier && $0.layer == 0 }.map(\.id)
         if nowWatched == watched, pace == .resting { lastGlance = before }
         watched = nowWatched
+    }
+
+    /// The app whose window should have the frame. While our own menu or settings are in front, that stays the last one.
+    private var frontApp: NSRunningApplication? {
+        let workspace = NSWorkspace.shared
+        if let front = workspace.frontmostApplication, front.processIdentifier != getpid() { return front }
+        // Opening kapis can put it in front before it has seen any other app, and the last one may have quit.
+        guard activeApp?.isTerminated ?? true, let owner = workspace.menuBarOwningApplication,
+              owner.processIdentifier != getpid() else { return nil }
+        return owner
+    }
+
+    /// Hides the frame, forgets what it was following, and slows down.
+    private func rest(_ reason: String, at pace: Pace) {
+        machine = FollowMachine()
+        panel.hide(fades: false)
+        report(reason)
+        setPace(pace)
     }
 
     private func report(_ reason: String) {

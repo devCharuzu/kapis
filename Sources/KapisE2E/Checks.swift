@@ -124,6 +124,11 @@ final class Checks {
     }
 
     private func checkSheetsAndSecondWindows() {
+        // The window is already active, so macOS sends no word of it. kapis must find it alone, every time.
+        for attempt in 1...4 {
+            restartKapis(frame: "postcard", activatesWindow: false)
+            expect("kapis finds the active window by itself, start \(attempt)", within: 5) { self.isFramed() }
+        }
         tell("sheet")
         pause(1)
         expect("a sheet keeps the frame on its parent window") { self.isFramed() }
@@ -631,13 +636,13 @@ final class Checks {
         kapis = process
     }
 
-    private func restartKapis(frame: String) {
+    private func restartKapis(frame: String, activatesWindow: Bool = true) {
         kapis?.terminate()
         kapis?.waitUntilExit()
         set("frame", "-string", frame)
         currentFrame = frame
         startKapis()
-        tell("activate")
+        if activatesWindow { tell("activate") }
     }
 
     private func set(_ key: String, _ value: String...) { run("/usr/bin/defaults", ["write", bundleID, key] + value) }
