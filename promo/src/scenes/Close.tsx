@@ -15,7 +15,7 @@ export const Close: React.FC = () => {
 	const frame = useCurrentFrame();
 	const glow = go(frame, LIGHT, 40);
 	const body0 = go(frame, 0, 26, 0, 1, Easing.out(Easing.back(1.4)));
-	const aside = go(frame, BEAT * 4 - 6, 46, 0, 1, inOut);
+	const aside = go(frame, BEAT * 4 - 8, 34, 0, 1, inOut);
 	const size = 400;
 	return (
 		<AbsoluteFill style={{background: mist}}>
@@ -45,9 +45,9 @@ export const Close: React.FC = () => {
 				<div style={{position: 'absolute', left: -420, top: -420, width: 840, height: 840, borderRadius: '50%', opacity: glow * (0.72 + 0.28 * go(frame, LIGHT + 4, 50, 1, 0)), background: 'radial-gradient(closest-side, rgba(255,206,106,.75), rgba(255,184,64,.26) 34%, rgba(255,170,50,.07) 66%, transparent)'}} />
 			</div>
 			<div style={{position: 'absolute', left: 830, top: 268, overflow: 'hidden', height: 250, width: 700}}>
-				<img src={staticFile('wordmark.svg')} style={{height: 210, filter: 'brightness(0) invert(1)', transform: `translateY(${go(frame, BEAT * 4 + 8, 36, 130, 0)}%)`}} />
+				<img src={staticFile('wordmark.svg')} style={{height: 210, filter: 'brightness(0) invert(1)', transform: `translateY(${go(frame, BEAT * 4 + 18, 34, 130, 0)}%)`}} />
 			</div>
-			<Headline text="Let a little light in." at={BEAT * 5 + 6} size={104} color="#FFFFFF" style={{top: 660}} />
+			<Headline text="Let a little light in." at={BEAT * 5 + 10} size={104} color="#FFFFFF" style={{top: 660}} />
 			<div style={{position: 'absolute', left: 0, right: 0, top: 838, display: 'flex', justifyContent: 'center', gap: 30, alignItems: 'center', fontFamily: body, fontSize: 38, fontWeight: 500, color: '#fff', opacity: go(frame, BEAT * 6 + 10, 26), transform: `translateY(${go(frame, BEAT * 6 + 10, 30, 24, 0)}px)`}}>
 				<span style={{background: lamp, color: lagoon, fontWeight: 600, borderRadius: 99, padding: '14px 34px'}}>Free for Mac</span>
 				<span style={{opacity: 0.8}}>github.com/devCharuzu/kapis</span>
