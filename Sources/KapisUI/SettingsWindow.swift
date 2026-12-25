@@ -36,7 +36,11 @@ struct SettingsView: View {
             Section {
                 Toggle("Show frames", isOn: $model.rules.isOn)
                 Picker("Usual frame", selection: $model.rules.defaultFrame) {
-                    ForEach(model.library.frames) { Text($0.name).tag($0.id) }
+                    ForEach(model.library.categories) { category in
+                        Section(category.name) {
+                            ForEach(category.frames) { Text($0.name).tag($0.id) }
+                        }
+                    }
                 }
                 Toggle("Thin frames", isOn: $model.isThin)
                 Toggle("Open at login", isOn: $model.opensAtLogin)

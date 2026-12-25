@@ -30,8 +30,16 @@
   .picker label { padding: 10px 14px; border-radius: 12px; background: #fff; font-size: 16px; cursor: pointer; }
   .picker input { position: absolute; opacity: 0; }
   .picker label:has(:checked) { background: var(--lamp); font-weight: 600; }
-  .show:has(#banig:checked) .banig, .show:has(#bloom:checked) .bloom, .show:has(#postcard:checked) .postcard,
-  .show:has(#nightlight:checked) .nightlight, .show:has(#picnic:checked) .picnic { opacity: 1; }
+  .show:has(#banig:checked) .banig,
+  .show:has(#bintana:checked) .bintana,
+  .show:has(#mercury:checked) .mercury,
+  .show:has(#denim:checked) .denim,
+  .show:has(#gilded:checked) .gilded,
+  .show:has(#lace:checked) .lace,
+  .show:has(#bloom:checked) .bloom,
+  .show:has(#postcard:checked) .postcard,
+  .show:has(#nightlight:checked) .nightlight,
+  .show:has(#picnic:checked) .picnic { opacity: 1; }
   section { padding: 64px 0 0; max-width: 680px; }
   h2 { font-size: 30px; margin-bottom: 12px; }
   footer { padding-top: 72px; padding-bottom: 56px; color: var(--soft); font-size: 16px; }
@@ -52,6 +60,11 @@
     <div class="show">
       <div class="stage">
         <img class="banig" src="frame-banig.png" alt="Banig: bright woven diamonds">
+        <img class="bintana" src="frame-bintana.png" alt="Bintana: shell panes in narra wood, with one lit">
+        <img class="mercury" src="frame-mercury.png" alt="Mercury: poured liquid chrome">
+        <img class="denim" src="frame-denim.png" alt="Denim: stitched hems and brass buttons">
+        <img class="gilded" src="frame-gilded.png" alt="Gilded: a carved golden picture frame">
+        <img class="lace" src="frame-lace.png" alt="Lace: open lace with a green satin ribbon">
         <img class="bloom" src="frame-bloom.png" alt="Bloom: pixel-art vines and flowers">
         <img class="postcard" src="frame-postcard.png" alt="Postcard: stamp edges and airmail stripes">
         <img class="nightlight" src="frame-nightlight.png" alt="Nightlight: stars, a sleepy moon and a cloud">
@@ -59,6 +72,11 @@
       </div>
       <fieldset class="picker" aria-label="Choose a frame">
         <label><input type="radio" name="frame" id="banig" checked>Banig</label>
+        <label><input type="radio" name="frame" id="bintana">Bintana</label>
+        <label><input type="radio" name="frame" id="mercury">Mercury</label>
+        <label><input type="radio" name="frame" id="denim">Denim</label>
+        <label><input type="radio" name="frame" id="gilded">Gilded</label>
+        <label><input type="radio" name="frame" id="lace">Lace</label>
         <label><input type="radio" name="frame" id="bloom">Bloom</label>
         <label><input type="radio" name="frame" id="postcard">Postcard</label>
         <label><input type="radio" name="frame" id="nightlight">Nightlight</label>

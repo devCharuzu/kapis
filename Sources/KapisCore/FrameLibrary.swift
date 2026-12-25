@@ -14,7 +14,29 @@ public struct FrameLibrary: Sendable {
     public private(set) var problems: [Problem] = []
     private var builtInIDs: Set<String> = []
 
-    static let builtInOrder = ["banig", "bloom", "postcard", "nightlight", "picnic"]
+    static let builtInOrder = [
+        "banig", "bintana", "mercury", "denim", "gilded", "lace", "bloom", "postcard", "nightlight", "picnic",
+    ]
+
+    public struct Category: Equatable, Sendable, Identifiable {
+        public let name: String
+        public let frames: [FramePack]
+        public var id: String { name }
+    }
+
+    /// Our own categories first, in order. A frame that names none is listed under “More”.
+    public var categories: [Category] {
+        var names: [String] = []
+        var groups: [String: [FramePack]] = [:]
+        for frame in frames {
+            // “modern” and “Modern” are the same heading.
+            let wanted = frame.category ?? "More"
+            let name = names.first { $0.caseInsensitiveCompare(wanted) == .orderedSame } ?? wanted
+            if groups[name] == nil { names.append(name) }
+            groups[name, default: []].append(frame)
+        }
+        return names.map { Category(name: $0, frames: groups[$0] ?? []) }
+    }
 
     public init(builtInFolder: URL, userFolder: URL) {
         self.builtInFolder = builtInFolder

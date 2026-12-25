@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the five starter frames into Frames/<id>/.
+"""Draws the five flat frames into Frames/<id>/: Banig, Bloom, Postcard, Nightlight and Picnic.
+
+tools/build_relief_frames.py draws the sculpted ones.
 
 The art comes from the kapis brand and frame board. Every picture is written at
 double size (2 image pixels per point), as the frame pack format asks.
@@ -50,8 +52,8 @@ def side_size(side, length, thickness):
 
 
 def manifest(pack, **fields):
-    base = {"format": 1, "id": pack.name, "author": "kapis", "license": "CC-BY-4.0"}
-    order = ["format", "id", "name", "author", "license", "style", "thickness", "corners",
+    base = {"format": 1, "id": pack.name, "author": "kapis", "license": "CC-BY-4.0", "category": "Playful"}
+    order = ["format", "id", "name", "category", "author", "license", "style", "thickness", "corners",
              "edges", "edgeFit", "lining", "overlays", "dark"]
     merged = {**base, **fields}
     data = {k: merged[k] for k in order if k in merged}
@@ -89,7 +91,7 @@ def banig():
                + diamond(0, 0, n) + diamond(40, 0, 3 if n in (0, 3) else 0)
                + diamond(0, 40, 3 if n in (0, 1) else 0) + '</g></g>')
         svg(p / f"{corner}.png", size, size, art)
-    manifest(p, name="Banig", style="smooth", thickness=t,
+    manifest(p, name="Banig", category="Filipino", style="smooth", thickness=t,
              corners=[f"{c}.png" for c in CORNERS],
              edges={s: tiles for s in SIDES}, edgeFit="repeat",
              lining={"color": "#5A2A86", "width": 4}, overlays=[], dark=None)
@@ -259,7 +261,6 @@ def bloom():
     paint(corner, 11, 7, ["cccc", "aaaa"])
     paint(corner, 7, 11, ["ba"] * 4)
     paint(corner, 0, 0, leaf)
-    paint(corner, 11, 11, leaf)
     paint(corner, 11, 0, leaf_flipped)
     paint(corner, 0, 11, leaf_flipped)
     paint(corner, 3, 3, flower)
@@ -295,5 +296,5 @@ if __name__ == "__main__":
     for draw in (bloom, banig, postcard, nightlight, picnic):
         draw()
     for d in sorted(OUT.iterdir()):
-        if d.is_dir():
+        if d.name in ("bloom", "banig", "postcard", "nightlight", "picnic"):
             print(d.name, sum(f.stat().st_size for f in d.iterdir()) // 1024, "KB", len(list(d.iterdir())), "files")

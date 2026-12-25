@@ -6,7 +6,7 @@ The quickest start is to copy one of [our frames](../Frames) and draw over its p
 
 ## 1. Draw the pictures
 
-Choose a **thickness** first. This is how far the frame reaches outside the window, in points. Our frames use 36 to 55.
+Choose a **thickness** first. This is how far the frame reaches outside the window, in points. Our frames use 36 to 64.
 
 **Draw everything at double size**, so it looks sharp on Retina screens. A thickness of 40 points means 80 pixels.
 
@@ -30,6 +30,7 @@ Choose a **thickness** first. This is how far the frame reaches outside the wind
   "format": 1,
   "id": "my-frame",
   "name": "My Frame",
+  "category": "Modern",
   "author": "Your name",
   "license": "CC-BY-4.0",
   "style": "smooth",
@@ -42,6 +43,7 @@ Choose a **thickness** first. This is how far the frame reaches outside the wind
 | Setting | What it does |
 | --- | --- |
 | `id` | A short name for the computer: small letters, digits and dashes. It must be different from every other frame's. |
+| `category` | The heading it is listed under. Ours are Filipino, Modern, Classic and Playful, or make up your own. You can leave it out. |
 | `style` | `smooth` for drawings and photos. `pixel` for pixel art, which is never stretched. |
 | `corners` | Always in this order: top left, top right, bottom right, bottom left. |
 | `edges` | One picture for each side, or a list to use in turn: `"top": ["leaf.png", "flower.png"]`. Lists run left to right, and top to bottom. |

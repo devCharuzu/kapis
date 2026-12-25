@@ -8,6 +8,7 @@ struct FrameManifest: Decodable {
     var format: Int
     var id: String
     var name: String
+    var category: String?
     var author: String?
     var license: String?
     var style: FrameStyle

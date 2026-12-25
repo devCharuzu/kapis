@@ -5,23 +5,48 @@ import SwiftUI
 /// Draws a frame around a small pretend window. It uses the same layout as the real frame.
 @MainActor
 enum FramePreview {
+    private struct Key: Hashable {
+        let id: String
+        let dark: Bool
+        let width, height: CGFloat
+    }
+    private static var finished: [Key: NSImage] = [:]
+
+    /// Frames were added, removed or edited.
+    static func forget() { finished = [:] }
+
     static func image(of pack: FramePack, dark: Bool, size: CGSize, zoom: CGFloat = 0.36) -> NSImage {
-        // Reach is measured first, so that every preview is the same size, whatever the frame's thickness.
+        let key = Key(id: pack.id, dark: dark, width: size.width, height: size.height)
+        if let known = finished[key] { return known }
+
+        // The window's size makes up for the frame's thickness, so that every preview comes out the same size.
         let probe = layout(pack, dark, CGSize(width: 300, height: 200))
         let window = CGSize(
             width: max((size.width / zoom - probe.left - probe.right).rounded(.down), FrameLayout.minimumWindow.width),
             height: max((size.height / zoom - probe.top - probe.bottom).rounded(.down), FrameLayout.minimumWindow.height))
         let final = layout(pack, dark, window)
-        return NSImage(size: size, flipped: false) { bounds in
+
+        // Draw at full size, then shrink once. Shrinking tile by tile would leave faint lines between them.
+        guard let canvas = CGContext(
+            data: nil, width: Int(final.size.width * 2), height: Int(final.size.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return NSImage(size: size) }
+        canvas.scaleBy(x: 2, y: 2)
+        drawWindow(in: canvas, layout: final, dark: dark)
+        draw(final, in: canvas)
+        guard let picture = canvas.makeImage() else { return NSImage(size: size) }
+
+        let image = NSImage(size: size, flipped: false) { bounds in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             let fit = min(bounds.width / final.size.width, bounds.height / final.size.height)
-            context.translateBy(x: (bounds.width - final.size.width * fit) / 2, y: (bounds.height - final.size.height * fit) / 2)
-            context.scaleBy(x: fit, y: fit)
+            let shown = CGSize(width: final.size.width * fit, height: final.size.height * fit)
             context.interpolationQuality = .high
-            drawWindow(in: context, layout: final, dark: dark)
-            draw(final, in: context)
+            context.draw(picture, in: CGRect(x: (bounds.width - shown.width) / 2, y: (bounds.height - shown.height) / 2,
+                                             width: shown.width, height: shown.height))
             return true
         }
+        finished[key] = image
+        return image
     }
 
     private static func layout(_ pack: FramePack, _ dark: Bool, _ window: CGSize) -> FrameLayout {

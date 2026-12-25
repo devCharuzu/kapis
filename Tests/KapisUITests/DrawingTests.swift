@@ -85,6 +85,8 @@ final class DrawingTests: XCTestCase {
         model.currentApp = .init(bundleID: "com.apple.Safari", name: "Safari")
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let name = appearance == .aqua ? "light" : "dark"
+            NSApplication.shared.appearance = NSAppearance(named: appearance)
+            defer { NSApplication.shared.appearance = nil }
             try save(picture(MenuView(model: model, close: {}, openSettings: {}), appearance), "menu-\(name)")
             try save(picture(SettingsView(model: model).frame(width: 480, height: 640), appearance), "settings-\(name)")
         }
@@ -100,7 +102,9 @@ final class DrawingTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         XCTAssertGreaterThan(host.bounds.width, 100)
         let image = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-        host.cacheDisplay(in: host.bounds, to: image)
+        NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+            host.cacheDisplay(in: host.bounds, to: image)
+        }
         return image
     }
 
@@ -124,6 +128,6 @@ final class DrawingTests: XCTestCase {
         model.addFrame(from: FileManager.default.temporaryDirectory.appendingPathComponent("no-such-frame"))
         XCTAssertEqual(model.message, "“no-such-frame” was not added. This folder has no frame.json file.")
         XCTAssertEqual(model.rules.defaultFrame, "banig")
-        XCTAssertEqual(model.library.frames.count, 5)
+        XCTAssertEqual(model.library.frames.count, 10)
     }
 }

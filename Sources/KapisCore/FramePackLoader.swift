@@ -23,6 +23,10 @@ public enum FramePackLoader {
         guard !name.isEmpty, name.count <= 60 else {
             throw FramePackError.badSetting("name", "must be 1 to 60 characters long.")
         }
+        let category = manifest.category?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard category.map({ (1...24).contains($0.count) }) ?? true else {
+            throw FramePackError.badSetting("category", "must be 1 to 24 characters long.")
+        }
         guard (4...80).contains(manifest.thickness) else {
             throw FramePackError.badSetting("thickness", "must be between 4 and 80 points.")
         }
@@ -42,7 +46,7 @@ public enum FramePackLoader {
         }
 
         return FramePack(
-            id: manifest.id, name: name,
+            id: manifest.id, name: name, category: category,
             author: manifest.author ?? "Unknown", license: manifest.license ?? "Not stated",
             style: manifest.style, thickness: thickness, edgeFit: manifest.edgeFit ?? .repeat,
             light: light, dark: dark, directory: directory,

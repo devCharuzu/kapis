@@ -11,7 +11,7 @@ struct MenuView: View {
         VStack(spacing: 0) {
             header.padding(16)
             Divider()
-            FrameGrid(model: model).padding(16)
+            FrameGrid(model: model)
             if let app = model.currentApp {
                 Divider()
                 AppFrameRow(model: model, app: app).padding(.horizontal, 16).padding(.vertical, 10)
@@ -59,7 +59,7 @@ struct Wordmark: View {
     }
 }
 
-/// Every frame, drawn around a small window. The one in use glows.
+/// Every frame by category, drawn around a small window. The one in use glows.
 struct FrameGrid: View {
     @ObservedObject var model: AppModel
     @Environment(\.colorScheme) private var colorScheme
@@ -67,16 +67,23 @@ struct FrameGrid: View {
     private static let preview = CGSize(width: 134, height: 88)
 
     var body: some View {
-        let grid = LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-            ForEach(model.library.frames) { pack in cell(pack) }
-        }
-        Group {
-            // Up to six frames fit without scrolling.
-            if model.library.frames.count > 6 {
-                ScrollView { grid.padding(3) }.frame(height: 372)
-            } else {
-                grid
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(model.library.categories) { category in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(category.name).font(.headline).accessibilityAddTraits(.isHeader)
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                                ForEach(category.frames) { pack in cell(pack).id(pack.id) }
+                            }
+                        }
+                    }
+                }
+                .padding(16)
             }
+            // Tall enough to show that there is more below.
+            .frame(height: 400)
+            .onAppear { scroll.scrollTo(model.rules.defaultFrame, anchor: .center) }
         }
         .opacity(model.rules.isOn ? 1 : 0.45)
     }
@@ -120,7 +127,11 @@ struct AppFrameRow: View {
                 Text("Usual frame").tag(FrameRules.Choice?.none)
                 Text("No frame").tag(FrameRules.Choice?.some(.noFrame))
                 Divider()
-                ForEach(model.library.frames) { Text($0.name).tag(FrameRules.Choice?.some(.frame($0.id))) }
+                ForEach(model.library.categories) { category in
+                    Section(category.name) {
+                        ForEach(category.frames) { Text($0.name).tag(FrameRules.Choice?.some(.frame($0.id))) }
+                    }
+                }
             }
             .labelsHidden()
             .fixedSize()

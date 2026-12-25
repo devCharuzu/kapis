@@ -74,6 +74,8 @@ final class FramePackLoaderTests: XCTestCase {
         try fails("id", "Has Spaces")
         try fails("id", "")
         try fails("name", "  ")
+        try fails("category", " ")
+        try fails("category", "A category name that goes on and on")
         try fails("thickness", 0)
         try fails("thickness", 500)
         try fails("style", "glitter")
@@ -152,7 +154,10 @@ final class FrameLibraryTests: XCTestCase {
     func testStarterFramesAllLoadInOrder() throws {
         let library = try library()
         XCTAssertEqual(library.problems, [])
-        XCTAssertEqual(library.frames.map(\.id), ["banig", "bloom", "postcard", "nightlight", "picnic"])
+        XCTAssertEqual(library.categories.map(\.name), ["Filipino", "Modern", "Classic", "Playful"])
+        XCTAssertEqual(library.categories.map { $0.frames.map(\.id) }, [
+            ["banig", "bintana"], ["mercury", "denim"], ["gilded", "lace"], ["bloom", "postcard", "nightlight", "picnic"],
+        ])
     }
 
     func testAddCopiesOnlyTheFilesItUses() throws {
@@ -181,6 +186,19 @@ final class FrameLibraryTests: XCTestCase {
         XCTAssertTrue(library.frames.contains { $0.id == "banig" })
     }
 
+    func testAddedFramesJoinACategoryOrGoUnderMore() throws {
+        var library = try library()
+        for (id, category) in [("a", "modern"), ("b", "Spooky"), ("c", nil)] {
+            let builder = try PackBuilder()
+            builder.json["id"] = id
+            builder.json["category"] = category
+            _ = try builder.load()
+            try library.add(builder.folder)
+        }
+        XCTAssertEqual(library.categories.map(\.name), ["Filipino", "Modern", "Classic", "Playful", "Spooky", "More"])
+        XCTAssertEqual(library.categories[1].frames.map(\.id), ["mercury", "denim", "a"])
+    }
+
     func testAPackCannotReplaceABuiltInFrame() throws {
         var library = try library()
         let builder = try PackBuilder()
@@ -195,7 +213,7 @@ final class FrameLibraryTests: XCTestCase {
         try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
         try Data("{".utf8).write(to: broken.appendingPathComponent("frame.json"))
         library.reload()
-        XCTAssertEqual(library.frames.count, 5)
+        XCTAssertEqual(library.frames.count, 10)
         XCTAssertEqual(library.problems.map { $0.folder.lastPathComponent }, ["broken"])
     }
 }

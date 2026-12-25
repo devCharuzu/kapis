@@ -7,6 +7,8 @@ import CoreGraphics
 public struct FramePack: Equatable, Sendable, Identifiable {
     public let id: String
     public let name: String
+    /// The heading it is listed under, such as “Modern”.
+    public let category: String?
     public let author: String
     public let license: String
     public let style: FrameStyle

@@ -8,7 +8,7 @@
 
 | Part | What it checks |
 | --- | --- |
-| `frames` | The frame follows moves and size changes. All five frames, and the thin size, fit. Processor use at rest is under 1%, and memory is under 80 MB. |
+| `frames` | The frame follows moves and size changes. All ten frames, and the thin size, fit. Processor use at rest is under 1%, and memory is under 80 MB. |
 | `windows` | Sheets, a second window, and closing the last window. |
 | `mouse` | Clicks inside the frame, dragging by the title bar, and resizing from the edges and corners. |
 | `apps` | Finder, Safari and the other browsers and editors on the machine. Switching off, and an app set to no frame. |

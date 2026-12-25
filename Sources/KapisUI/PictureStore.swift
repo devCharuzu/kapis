@@ -35,5 +35,8 @@ final class PictureStore {
     }
 
     /// Frames were added, removed or edited.
-    func forget() { pictures = [:] }
+    func forget() {
+        pictures = [:]
+        FramePreview.forget()
+    }
 }
