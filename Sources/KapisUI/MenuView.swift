@@ -7,45 +7,49 @@ struct MenuView: View {
     let close: () -> Void
     let openSettings: () -> Void
 
+    static let width: CGFloat = 420
+
     var body: some View {
-        VStack(spacing: 0) {
-            header.padding(16)
-            Divider()
-            FrameGrid(model: model)
-            if let app = model.currentApp {
-                Divider()
-                AppFrameRow(model: model, app: app).padding(.horizontal, 16).padding(.vertical, 10)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Wordmark()
+                Spacer()
+                Toggle("Show frames", isOn: $model.rules.isOn)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
             }
+            FrameChooser(model: model)
             if let message = model.message {
-                Divider()
-                MessageRow(text: message) { model.message = nil }.padding(16)
+                MessageRow(text: message) { model.message = nil }
             }
-            Divider()
-            footer.padding(.horizontal, 10).padding(.vertical, 8)
+            HStack(spacing: 12) {
+                if let app = model.currentApp {
+                    AppLabel(app: app)
+                    AppFramePicker(model: model, app: app)
+                }
+                Spacer(minLength: 0)
+                more
+            }
         }
-        .frame(width: 340)
-        .tint(Brand.tide)
+        .padding(16)
+        .frame(width: Self.width)
+        .tint(Brand.control)
     }
 
-    private var header: some View {
-        HStack {
-            Wordmark()
-            Spacer()
-            Toggle("Show frames", isOn: $model.rules.isOn)
-                .toggleStyle(.switch)
-                .labelsHidden()
-                .help("Show frames")
-        }
-    }
-
-    private var footer: some View {
-        HStack(spacing: 2) {
+    private var more: some View {
+        Menu {
             Button("Add a Frame…") { close(); model.addFrame() }
-            Spacer()
-            Button("Settings…") { close(); openSettings() }
-            Button("Quit") { NSApp.terminate(nil) }
+            Button("Settings…") { close(); openSettings() }.keyboardShortcut(",")
+            Divider()
+            Button("Quit kapis") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title3)
         }
-        .buttonStyle(.accessoryBar)
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More")
     }
 }
 
@@ -59,82 +63,108 @@ struct Wordmark: View {
     }
 }
 
-/// Every frame by category, drawn around a small window. The one in use glows.
-struct FrameGrid: View {
+/// Category tabs, and a pane for each frame. The pane in use is lit, like the one in the icon.
+struct FrameChooser: View {
     @ObservedObject var model: AppModel
+    /// The tab the user chose. Nil shows the category of the frame in use.
+    @State private var tab: String?
+    @State private var hovered: String?
     @Environment(\.colorScheme) private var colorScheme
 
-    private static let preview = CGSize(width: 122, height: 82)
+    static let paneHeight: CGFloat = 112
+    static let gap: CGFloat = 10
+    private static let preview = CGSize(width: 104, height: 70)
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: gap), count: 3)
 
-    var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(model.library.categories) { category in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(category.name).font(.headline).accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                                ForEach(category.frames) { pack in cell(pack).id(pack.id) }
-                            }
-                        }
-                    }
-                }
-                .padding(16)
-            }
-            // Tall enough to show that there is more below.
-            .frame(height: 400)
-            .onAppear { scroll.scrollTo(model.rules.defaultFrame, anchor: .center) }
-        }
-        .opacity(model.rules.isOn ? 1 : 0.45)
+    init(model: AppModel, tab: String? = nil) {
+        self.model = model
+        _tab = State(initialValue: tab)
     }
 
-    private func cell(_ pack: FramePack) -> some View {
-        let isChosen = model.rules.defaultFrame == pack.id
+    private var shown: FrameLibrary.Category? {
+        let all = model.library.categories
+        return all.first { $0.name == tab }
+            ?? all.first { $0.frames.contains { $0.id == model.rules.defaultFrame } }
+            ?? all.first
+    }
+
+    var body: some View {
+        let frames = shown?.frames ?? []
+        VStack(alignment: .leading, spacing: 12) {
+            tabs
+            ScrollView {
+                LazyVGrid(columns: Self.columns, spacing: Self.gap) {
+                    ForEach(frames, content: pane)
+                }
+            }
+            .scrollDisabled(frames.count <= 6)
+            // Two rows hold six frames. A larger category shows half a row more, as a sign that it scrolls.
+            .frame(height: Self.paneHeight * (frames.count > 6 ? 2.5 : 2) + Self.gap * (frames.count > 6 ? 2 : 1))
+        }
+        // A frame that was just added may be in another category.
+        .onChange(of: model.rules.defaultFrame) { tab = nil }
+    }
+
+    private var tabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(model.library.categories) { category in
+                    let isShown = category.id == shown?.id
+                    Button { tab = category.name } label: {
+                        Text(category.name)
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(isShown ? Brand.tabText : .primary)
+                            .padding(.horizontal, 12)
+                            .frame(height: 28)
+                            .background(isShown ? Brand.tab : .clear, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isShown ? .isSelected : [])
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Categories")
+    }
+
+    private func pane(_ pack: FramePack) -> some View {
+        let isLit = model.rules.isOn && model.rules.defaultFrame == pack.id
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return Button {
             model.rules.defaultFrame = pack.id
             model.rules.isOn = true
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 Image(nsImage: FramePreview.image(of: pack, dark: colorScheme == .dark, size: Self.preview))
-                Text(pack.name).font(.callout.weight(isChosen ? .semibold : .regular)).lineLimit(1)
+                    .opacity(model.rules.isOn ? 1 : 0.5)
+                HStack(spacing: 4) {
+                    if isLit { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+                    Text(pack.name).lineLimit(1)
+                }
+                .font(.callout.weight(isLit ? .semibold : .regular))
+                .foregroundStyle(isLit ? Brand.lagoon : .primary)
             }
-            .padding(8)
             .frame(maxWidth: .infinity)
-            .background(isChosen ? Brand.lamp.opacity(0.22) : Color.primary.opacity(0.04), in: shape)
-            .overlay(shape.strokeBorder(isChosen ? Brand.lamp : .clear, lineWidth: 2))
+            .frame(height: Self.paneHeight)
+            .background(isLit ? Brand.lamp : Color.primary.opacity(hovered == pack.id ? 0.1 : 0.05), in: shape)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .help("By \(pack.author) · \(pack.license)")
+        .onHover { hovered = $0 ? pack.id : nil }
+        .help("By \(pack.author)")
         .accessibilityLabel(pack.name)
-        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .accessibilityAddTraits(isLit ? .isSelected : [])
     }
-
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 12, style: .continuous) }
 }
 
-/// Chooses a different frame, or none, for one app.
-struct AppFrameRow: View {
-    @ObservedObject var model: AppModel
+struct AppLabel: View {
     let app: AppModel.App
 
     var body: some View {
         HStack(spacing: 8) {
             Image(nsImage: Self.icon(app.bundleID)).resizable().frame(width: 20, height: 20).accessibilityHidden(true)
             Text(app.name).lineLimit(1)
-            Spacer()
-            Picker("Frame for \(app.name)", selection: $model.rules.apps[app.bundleID]) {
-                Text("Usual frame").tag(FrameRules.Choice?.none)
-                Text("No frame").tag(FrameRules.Choice?.some(.noFrame))
-                Divider()
-                ForEach(model.library.categories) { category in
-                    Section(category.name) {
-                        ForEach(category.frames) { Text($0.name).tag(FrameRules.Choice?.some(.frame($0.id))) }
-                    }
-                }
-            }
-            .labelsHidden()
-            .fixedSize()
         }
     }
 
@@ -144,12 +174,35 @@ struct AppFrameRow: View {
         }
         return NSWorkspace.shared.icon(forFile: url.path)
     }
+}
 
-    /// The app's name as Finder shows it, even when the app is not running.
-    static func name(_ bundleID: String) -> String {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return bundleID }
-        let name = FileManager.default.displayName(atPath: url.path)
-        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+/// Chooses a different frame, or none, for one app.
+struct AppFramePicker: View {
+    @ObservedObject var model: AppModel
+    let app: AppModel.App
+
+    var body: some View {
+        Picker("Frame for \(app.name)", selection: $model.rules.apps[app.bundleID]) {
+            Text("Usual frame").tag(FrameRules.Choice?.none)
+            Text("No frame").tag(FrameRules.Choice?.some(.noFrame))
+            FrameOptions(model: model) { FrameRules.Choice?.some(.frame($0)) }
+        }
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
+/// Every frame as picker options, grouped by category.
+struct FrameOptions<Tag: Hashable>: View {
+    @ObservedObject var model: AppModel
+    let tag: (String) -> Tag
+
+    var body: some View {
+        ForEach(model.library.categories) { category in
+            Section(category.name) {
+                ForEach(category.frames) { Text($0.name).tag(tag($0.id)) }
+            }
+        }
     }
 }
 
@@ -159,7 +212,7 @@ struct MessageRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.lamp).accessibilityHidden(true)
+            Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
             Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button("Dismiss", systemImage: "xmark", action: dismiss).labelStyle(.iconOnly).buttonStyle(.plain)

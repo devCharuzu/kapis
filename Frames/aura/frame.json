@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "aura",
+  "name": "Aura",
+  "category": "Modern",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 56,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": "top.png",
+    "right": "right.png",
+    "bottom": "bottom.png",
+    "left": "left.png"
+  },
+  "edgeFit": "stretch",
+  "overlays": [],
+  "dark": null
+}

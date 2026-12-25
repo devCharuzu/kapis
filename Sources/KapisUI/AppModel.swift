@@ -8,6 +8,18 @@ final class AppModel: ObservableObject {
     struct App: Equatable {
         let bundleID: String
         let name: String
+
+        init(bundleID: String, name: String) {
+            self.bundleID = bundleID
+            self.name = name
+        }
+
+        /// Finds the app's name as Finder shows it, even when the app is not running.
+        init(bundleID: String) {
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            let name = url.map { FileManager.default.displayName(atPath: $0.path) } ?? bundleID
+            self.init(bundleID: bundleID, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name)
+        }
     }
 
     @Published var rules: FrameRules { didSet { save() } }
@@ -83,16 +95,6 @@ final class AppModel: ObservableObject {
         } catch {
             message = "The frame was not removed. \(error.localizedDescription)"
         }
-    }
-
-    func reloadFrames() {
-        PictureStore.shared.forget()
-        library.reload()
-    }
-
-    func showFramesFolder() {
-        try? FileManager.default.createDirectory(at: library.userFolder, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(library.userFolder)
     }
 
     // MARK: Open at login

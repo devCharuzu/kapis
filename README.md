@@ -55,7 +55,7 @@ swift test
 | `Sources/KapisUI` | The overlay, menu and settings. `WindowList.swift` holds everything we know about how macOS reports windows. |
 | `Sources/WindowGlance` | A few lines of C for one system call that Swift cannot make. |
 | `Sources/KapisE2E` | Checks the finished app by driving real windows. CI runs it on each macOS version that GitHub hosts. |
-| `Frames` | The ten frames. `tools/build_frames.py` and `tools/build_relief_frames.py` draw them. |
+| `Frames` | The ten frames. `tools/build_frames.py` draws them. |
 
 [docs/testing.md](docs/testing.md) lists what is checked by machine, and what still needs a person with a Mac.
 

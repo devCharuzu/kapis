@@ -15,7 +15,7 @@ enum FramePreview {
     /// Frames were added, removed or edited.
     static func forget() { finished = [:] }
 
-    static func image(of pack: FramePack, dark: Bool, size: CGSize, zoom: CGFloat = 0.36) -> NSImage {
+    static func image(of pack: FramePack, dark: Bool, size: CGSize, zoom: CGFloat = 0.28) -> NSImage {
         let key = Key(id: pack.id, dark: dark, width: size.width, height: size.height)
         if let known = finished[key] { return known }
 
@@ -27,38 +27,42 @@ enum FramePreview {
         let final = layout(pack, dark, window)
 
         // Draw at full size, then shrink once. Shrinking tile by tile would leave faint lines between them.
-        guard let canvas = CGContext(
-            data: nil, width: Int(final.size.width * 2), height: Int(final.size.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return NSImage(size: size) }
-        canvas.scaleBy(x: 2, y: 2)
+        let canvas = bitmap(final.size)
         drawWindow(in: canvas, layout: final, dark: dark)
-        draw(final, in: canvas)
-        guard let picture = canvas.makeImage() else { return NSImage(size: size) }
-
-        let image = NSImage(size: size, flipped: false) { bounds in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            let fit = min(bounds.width / final.size.width, bounds.height / final.size.height)
-            let shown = CGSize(width: final.size.width * fit, height: final.size.height * fit)
-            context.interpolationQuality = .high
-            context.draw(picture, in: CGRect(x: (bounds.width - shown.width) / 2, y: (bounds.height - shown.height) / 2,
-                                             width: shown.width, height: shown.height))
-            return true
+        // Previews use their own pictures, so that looking through the menu does not keep every frame in memory.
+        draw(final, in: canvas, store: PictureStore())
+        let small = bitmap(size)
+        let fit = min(size.width / final.size.width, size.height / final.size.height)
+        let shown = CGSize(width: final.size.width * fit, height: final.size.height * fit)
+        small.interpolationQuality = .high
+        if let picture = canvas.makeImage() {
+            small.draw(picture, in: CGRect(x: (size.width - shown.width) / 2, y: (size.height - shown.height) / 2,
+                                           width: shown.width, height: shown.height))
         }
+        let image = small.makeImage().map { NSImage(cgImage: $0, size: size) } ?? NSImage(size: size)
         finished[key] = image
         return image
+    }
+
+    /// A clear Retina canvas, measured in points.
+    private static func bitmap(_ size: CGSize) -> CGContext {
+        let context = CGContext(
+            data: nil, width: Int((size.width * 2).rounded(.up)), height: Int((size.height * 2).rounded(.up)),
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.scaleBy(x: 2, y: 2)
+        return context
     }
 
     private static func layout(_ pack: FramePack, _ dark: Bool, _ window: CGSize) -> FrameLayout {
         FrameLayout(pack: pack, dark: dark, windowSize: window, cornerRadius: 20, pixelsPerPoint: 2)
     }
 
-    static func draw(_ layout: FrameLayout, in context: CGContext) {
+    static func draw(_ layout: FrameLayout, in context: CGContext, store: PictureStore = .shared) {
         let height = layout.size.height
         func flip(_ rect: CGRect) -> CGRect {
             CGRect(x: rect.minX, y: height - rect.maxY, width: rect.width, height: rect.height)
         }
-        let store = PictureStore.shared
         let window = flip(layout.window)
 
         context.saveGState()
@@ -96,20 +100,12 @@ enum FramePreview {
         }
     }
 
+    /// A plain pane. Anything more would compete with the frame.
     private static func drawWindow(in context: CGContext, layout: FrameLayout, dark: Bool) {
         let box = CGRect(x: layout.window.minX, y: layout.size.height - layout.window.maxY,
                          width: layout.window.width, height: layout.window.height)
-        context.saveGState()
         context.addPath(CGPath(roundedRect: box, cornerWidth: layout.cornerRadius, cornerHeight: layout.cornerRadius, transform: nil))
-        context.clip()
-        context.setFillColor(gray: dark ? 0.16 : 1, alpha: 1)
-        context.fill(box)
-        context.setFillColor(gray: dark ? 0.24 : 0.93, alpha: 1)
-        context.fill(CGRect(x: box.minX, y: box.maxY - 40, width: box.width, height: 40))
-        context.setFillColor(gray: dark ? 0.45 : 0.75, alpha: 1)
-        for index in 0..<3 {
-            context.fillEllipse(in: CGRect(x: box.minX + 20 + CGFloat(index) * 20, y: box.maxY - 26, width: 12, height: 12))
-        }
-        context.restoreGState()
+        context.setFillColor(gray: dark ? 0.2 : 1, alpha: 1)
+        context.fillPath()
     }
 }

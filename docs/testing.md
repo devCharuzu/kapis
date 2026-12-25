@@ -4,14 +4,16 @@
 
 `swift test` covers the parts with no window on screen: reading and refusing frame packs, laying out tiles at every size, choosing the window, and deciding when to show or hide. It also draws every frame, the menu and the settings.
 
-`KapisE2E` checks the finished app from outside. It opens real windows in another process, moves them, clicks and drags, and reads the system's window list to see where the frame is. CI builds the app once, then runs that same build on macOS 15 (Intel and Apple silicon), 26 and 27.
+`KapisE2E` checks the finished app from outside. It opens real windows in another process, moves them, clicks and drags, and reads the system's window list to see where the frame is. CI builds the app once, then runs that same build on macOS 15 (Intel), 26 (Intel and Apple silicon) and 27 (Apple silicon).
 
 | Part | What it checks |
 | --- | --- |
-| `frames` | The frame follows moves and size changes. All ten frames, and the thin size, fit. Processor use at rest is under 1%, and memory is under 80 MB. |
+| `frames` | The frame follows moves and size changes. Every frame, and the thin size, fits. |
 | `windows` | Sheets, a second window, and closing the last window. |
 | `mouse` | Clicks inside the frame, dragging by the title bar, and resizing from the edges and corners. |
 | `apps` | Finder, Safari and the other browsers and editors on the machine. Switching off, and an app set to no frame. |
+| `menu` | Opening the menu, changing category, picking a frame and switching frames off, all with the mouse. |
+| `cost` | Processor use at rest is under 1%, and memory is under 80 MB. |
 | `spaces` | Mission Control and full screen. |
 
 To run it on your own Mac, close your other windows first. It moves the mouse, and replaces your kapis settings.

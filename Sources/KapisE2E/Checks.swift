@@ -4,7 +4,7 @@ import KapisCore
 @MainActor
 final class Checks {
     /// The parts share nothing, so CI runs them at the same time on separate machines.
-    enum Part: String { case frames, windows, mouse, apps, spaces }
+    enum Part: String { case frames, windows, mouse, apps, spaces, menu, cost }
 
     private struct Shown {
         let id: UInt32
@@ -49,7 +49,6 @@ final class Checks {
         case .frames:
             checkFollowing()
             checkEveryFrame()
-            checkCost()
         case .windows:
             checkSheetsAndSecondWindows()
             checkLastWindow()
@@ -61,6 +60,10 @@ final class Checks {
         case .spaces:
             checkMissionControl()
             checkFullScreen()
+        case .menu:
+            checkMenu()
+        case .cost:
+            checkCost()
         }
 
         kapis?.terminate()
@@ -306,6 +309,91 @@ final class Checks {
         pause(3)
         expect("the frame returns after full screen", within: 5) { self.isFramed() }
         shoot("after-full-screen")
+    }
+
+    /// Stage 4's pass test: someone new changes the frame, quickly, with only the mouse.
+    private func checkMenu() {
+        guard CGPreflightPostEventAccess() else { return note("menu checks skipped: this session may not post clicks") }
+        run("/usr/bin/defaults", "delete", bundleID)
+        kapis?.terminate()
+        kapis?.waitUntilExit()
+        startKapis()
+        currentFrame = "banig"
+        expect("the menu opens by itself the first time") { self.menu() != nil }
+        expect("a new user starts with Banig") { self.isFramed(by: "banig") }
+        pause(0.5)
+        shoot("menu-first")
+
+        let began = Date()
+        clickMenu(tab: "Nature")
+        pause(0.4)
+        shoot("menu-nature")
+        clickMenu(column: 1, row: 0)
+        expect("picking Bamboo changes the frame") { self.isFramed(by: "bamboo") }
+        note(String(format: "changing the frame took %.1f seconds", Date().timeIntervalSince(began)))
+        shoot("menu-bamboo")
+        clickMenu(tab: "Modern")
+        pause(0.4)
+        clickMenu(column: 2, row: 1)
+        expect("picking Denim changes the frame") { self.isFramed(by: "denim") }
+        shoot("menu-modern")
+        expect("the test window stayed active", within: 0) {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == self.testWindow?.processIdentifier
+        }
+
+        // The switch, at the top right.
+        guard let open = menuContent() else { return }
+        click(CGPoint(x: open.maxX - 35, y: open.minY + 30))
+        expect("the switch turns frames off") { self.panel() == nil }
+        shoot("menu-off")
+        clickMenu(column: 0, row: 0)
+        expect("picking a frame turns them on again") { self.isFramed(by: "mercury") }
+
+        click(CGPoint(x: 20, y: NSScreen.main!.frame.height - 160))
+        expect("a click elsewhere closes the menu") { self.menu() == nil }
+
+        // Reopen it from the menu bar. On some versions of macOS another process owns the item's window.
+        guard let item = shown().first(where: { $0.pid == kapis?.processIdentifier && $0.layer == 25 }) else {
+            return note("the menu bar item's window belongs to another process here, so it was not clicked")
+        }
+        click(CGPoint(x: item.bounds.midX, y: item.bounds.midY))
+        expect("the menu bar item opens the menu") { self.menu() != nil }
+        click(CGPoint(x: item.bounds.midX, y: item.bounds.midY))
+        expect("the menu bar item closes the menu") { self.menu() == nil }
+    }
+
+    /// The open menu's window: ours, wide, and above normal windows.
+    private func menu() -> Shown? {
+        shown().first { $0.pid == kapis?.processIdentifier && $0.layer > 0 && $0.bounds.width >= 420 && $0.bounds.height > 300 }
+    }
+
+    /// The part of the menu inside its border. The arrow, where there is one, is at the top.
+    private func menuContent() -> CGRect? {
+        menu().map { menu in
+            let border = (menu.bounds.width - 420) / 2
+            let height: CGFloat = 16 + 26 + 16 + 28 + 12 + 234 + 16 + 24 + 16
+            return CGRect(x: menu.bounds.minX + border, y: menu.bounds.maxY - border - height, width: 420, height: height)
+        }
+    }
+
+    private func clickMenu(column: Int, row: Int) {
+        guard let menu = menuContent() else { return }
+        let width = (420.0 - 32 - 20) / 3
+        click(CGPoint(x: menu.minX + 16 + width / 2 + CGFloat(column) * (width + 10),
+                      y: menu.maxY - 16 - 24 - 16 - 234 + 56 + CGFloat(row) * 122))
+    }
+
+    private func clickMenu(tab name: String) {
+        guard let menu = menuContent() else { return }
+        let font = NSFont.systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: .medium)
+        var x = menu.minX + 16
+        for category in library.categories {
+            let width = (category.name as NSString).size(withAttributes: [.font: font]).width + 24
+            if category.name == name {
+                return click(CGPoint(x: x + width / 2, y: menu.maxY - 16 - 24 - 16 - 234 - 12 - 14))
+            }
+            x += width + 4
+        }
     }
 
     private func checkLastWindow() {

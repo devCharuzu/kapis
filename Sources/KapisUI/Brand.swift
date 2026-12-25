@@ -3,12 +3,16 @@ import SwiftUI
 
 /// Colours and drawings from the kapis brand board.
 enum Brand {
-    static let lagoon = Color(red: 0x12 / 255, green: 0x40 / 255, blue: 0x3E / 255)
-    /// The board's lighter lagoon, used for controls.
-    static let tide = Color(red: 0x0F / 255, green: 0x5A / 255, blue: 0x56 / 255)
-    static let seaMist = Color(red: 0xDD / 255, green: 0xEF / 255, blue: 0xE9 / 255)
+    static let lagoon = Color(hex: 0x12403E)
+    static let seaMist = Color(hex: 0xDDEFE9)
     /// Marks the one that is in use now, like the glowing pane in the icon.
-    static let lamp = Color(red: 0xFF / 255, green: 0xC2 / 255, blue: 0x4B / 255)
+    static let lamp = Color(hex: 0xFFC24B)
+
+    /// Switches and buttons. Lighter in dark mode, so it stands out from the background by at least 3 to 1.
+    static let control = Color(light: 0x0F5A56, dark: 0x2F938A)
+    /// The chosen category.
+    static let tab = Color(light: 0x12403E, dark: 0xDDEFE9)
+    static let tabText = Color(light: 0xFFFFFF, dark: 0x12403E)
 
     static let website = URL(string: "https://github.com/devCharuzu/kapis")!
     static let frameGuide = URL(string: "https://github.com/devCharuzu/kapis/blob/main/docs/make-your-own-frame.md")!
@@ -52,4 +56,18 @@ enum Brand {
         image.isTemplate = true
         return image
     }()
+}
+
+private extension NSColor {
+    convenience init(hex: Int) {
+        self.init(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+private extension Color {
+    init(hex: Int) { self.init(nsColor: NSColor(hex: hex)) }
+    init(light: Int, dark: Int) {
+        self.init(nsColor: NSColor(name: nil) { NSColor(hex: $0.isDark ? dark : light) })
+    }
 }

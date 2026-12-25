@@ -14,6 +14,6 @@ case "run" where arguments.count == 5:
         Checks(app: URL(fileURLWithPath: arguments[2]), output: URL(fileURLWithPath: arguments[3])).run(part)
     }
 default:
-    print("Usage: KapisE2E run <Kapis.app> <output folder> <frames|windows|mouse|apps|spaces>")
+    print("Usage: KapisE2E run <Kapis.app> <output folder> <frames|windows|mouse|apps|spaces|menu|cost>")
     exit(2)
 }

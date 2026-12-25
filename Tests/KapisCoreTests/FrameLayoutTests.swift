@@ -12,7 +12,7 @@ final class FrameLayoutTests: XCTestCase {
     /// Stage 2's pass test: no gaps or cut tiles, from the smallest window to the largest.
     func testEveryStarterFrameTilesWithoutGapsAtEverySize() {
         let packs = starters()
-        XCTAssertEqual(packs.count, 10)
+        XCTAssertEqual(packs.count, FrameLibrary.builtInOrder.count)
         var sizes = [FrameLayout.minimumWindow, CGSize(width: 5120, height: 2880), CGSize(width: 801.5, height: 603.5)]
         for step in 0..<140 { sizes.append(CGSize(width: 160 + step * 13, height: 120 + step * 7)) }
 

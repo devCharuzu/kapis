@@ -198,7 +198,8 @@ private final class PackFolder {
         root = directory.resolvingSymlinksInPath().standardizedFileURL
     }
 
-    func data(_ name: String, missing: FramePackError) throws -> Data {
+    /// - Parameter limit: read only this many bytes. A picture's size is in its first few.
+    func data(_ name: String, missing: FramePackError, limit: Int = FramePackLoader.maxFileBytes) throws -> Data {
         let parts = name.split(separator: "/", omittingEmptySubsequences: false)
         guard !name.isEmpty, !name.contains("\\"), !name.contains("\0"),
               parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
@@ -214,14 +215,16 @@ private final class PackFolder {
         guard let size = (info[.size] as? NSNumber)?.intValue, size <= FramePackLoader.maxFileBytes else {
             throw FramePackError.tooLarge(name)
         }
-        guard let data = try? Data(contentsOf: url) else { throw missing }
+        guard let file = try? FileHandle(forReadingFrom: url) else { throw missing }
+        defer { try? file.close() }
+        guard let data = try? file.read(upToCount: limit) else { throw missing }
         used.insert(name)
         return data
     }
 
     func image(_ name: String) throws -> FrameImage {
         if let known = images[name] { return known }
-        let data = try data(name, missing: .missingFile(name))
+        let data = try data(name, missing: .missingFile(name), limit: 24)
         guard let size = PNGHeader.size(of: data) else { throw FramePackError.notPNG(name) }
         guard size.width <= FramePackLoader.maxImagePixels, size.height <= FramePackLoader.maxImagePixels else {
             throw FramePackError.badImageSize(

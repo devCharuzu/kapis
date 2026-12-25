@@ -83,13 +83,40 @@ final class DrawingTests: XCTestCase {
     func testMenuAndSettingsDrawInLightAndDark() throws {
         let model = model()
         model.currentApp = .init(bundleID: "com.apple.Safari", name: "Safari")
+        model.rules.apps = ["com.apple.finder": .noFrame, "com.apple.TextEdit": .frame("lace")]
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let name = appearance == .aqua ? "light" : "dark"
             NSApplication.shared.appearance = NSAppearance(named: appearance)
             defer { NSApplication.shared.appearance = nil }
-            try save(picture(MenuView(model: model, close: {}, openSettings: {}), appearance), "menu-\(name)")
-            try save(picture(SettingsView(model: model).frame(width: 480, height: 640), appearance), "settings-\(name)")
+            for category in model.library.categories {
+                // Opens on the category of the frame in use, so this visits every tab.
+                model.rules.defaultFrame = category.frames[1].id
+                let menu = try picture(MenuView(model: model, close: {}, openSettings: {}), appearance)
+                XCTAssertEqual(menu.size.width, MenuView.width)
+                XCTAssertLessThan(menu.size.height, 460, "short enough for the smallest Mac screen")
+                try save(menu, "menu-\(category.name.lowercased())-\(name)")
+            }
+            model.rules.isOn = false
+            try save(picture(MenuView(model: model, close: {}, openSettings: {}), appearance), "menu-off-\(name)")
+            model.rules.isOn = true
+            try save(picture(SettingsView(model: model).frame(width: 440, height: 620), appearance), "settings-\(name)")
         }
+    }
+
+    /// People should notice a problem without it hiding anything else.
+    func testALongMessageStillFits() throws {
+        let model = model()
+        model.addFrame(from: Self.framesFolder.deletingLastPathComponent())
+        XCTAssertNotNil(model.message)
+        try save(picture(MenuView(model: model, close: {}, openSettings: {}), .aqua), "menu-message")
+    }
+
+    /// Opening every tab must not keep full-size pictures of every frame.
+    func testPreviewsAreSmall() {
+        let pack = model().library.frames[0]
+        let image = FramePreview.image(of: pack, dark: false, size: CGSize(width: 104, height: 70))
+        XCTAssertEqual(image.representations.map(\.pixelsWide), [208])
+        XCTAssertTrue(image === FramePreview.image(of: pack, dark: false, size: CGSize(width: 104, height: 70)))
     }
 
     private func picture(_ view: some View, _ appearance: NSAppearance.Name) throws -> NSBitmapImageRep {
@@ -158,6 +185,6 @@ final class DrawingTests: XCTestCase {
         model.addFrame(from: FileManager.default.temporaryDirectory.appendingPathComponent("no-such-frame"))
         XCTAssertEqual(model.message, "“no-such-frame” was not added. This folder has no frame.json file.")
         XCTAssertEqual(model.rules.defaultFrame, "banig")
-        XCTAssertEqual(model.library.frames.count, 10)
+        XCTAssertEqual(model.library.problems, [])
     }
 }

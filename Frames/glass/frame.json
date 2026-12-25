@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "id": "glass",
+  "name": "Glass",
+  "category": "Modern",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 40,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": [
+      "top-1.png"
+    ],
+    "right": [
+      "right-1.png"
+    ],
+    "bottom": [
+      "bottom-1.png"
+    ],
+    "left": [
+      "left-1.png"
+    ]
+  },
+  "edgeFit": "repeat",
+  "overlays": [],
+  "dark": null
+}

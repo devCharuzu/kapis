@@ -13,9 +13,9 @@ final class SettingsWindow {
     func show() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = "kapis Settings"
+            window.title = "Settings"
             window.styleMask = [.titled, .closable, .resizable]
-            window.setContentSize(NSSize(width: 480, height: 600))
+            window.setContentSize(NSSize(width: 440, height: 560))
             window.isReleasedWhenClosed = false
             window.center()
             self.window = window
@@ -34,71 +34,55 @@ struct SettingsView: View {
                 MessageRow(text: message) { model.message = nil }
             }
             Section {
+                // Also in the menu. They are here for when the menu bar is too full to show it.
                 Toggle("Show frames", isOn: $model.rules.isOn)
                 Picker("Usual frame", selection: $model.rules.defaultFrame) {
-                    ForEach(model.library.categories) { category in
-                        Section(category.name) {
-                            ForEach(category.frames) { Text($0.name).tag($0.id) }
-                        }
-                    }
+                    FrameOptions(model: model) { $0 }
                 }
                 Toggle("Thin frames", isOn: $model.isThin)
+                Toggle("Hide in screenshots", isOn: $model.hidesFromScreenshots)
+                    .help("Also hides the frame when you share your screen. Some recording apps show it anyway.")
                 Toggle("Open at login", isOn: $model.opensAtLogin)
-                Toggle(isOn: $model.hidesFromScreenshots) {
-                    Text("Hide from screenshots and screen sharing")
-                    Text("Some recording apps on macOS 15 and later show the frame anyway.")
+            }
+            Section("Apps") {
+                ForEach(apps, id: \.bundleID) { app in
+                    LabeledContent { AppFramePicker(model: model, app: app) } label: { AppLabel(app: app) }
+                }
+                Button("Add an App…", action: addApp)
+            }
+            Section("Your frames") {
+                ForEach(model.library.frames.filter { !model.library.isBuiltIn($0.id) }) { pack in
+                    LabeledContent(pack.name) {
+                        Button("Remove", role: .destructive) { model.removeFrame(pack.id) }
+                    }
+                }
+                ForEach(model.library.problems) { problem in
+                    LabeledContent {
+                        Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([problem.folder]) }
+                    } label: {
+                        Text(problem.folder.lastPathComponent)
+                        Text(problem.message)
+                    }
+                }
+                HStack {
+                    Button("Add a Frame…") { model.addFrame() }
+                    Spacer()
+                    Link("Make your own", destination: Brand.frameGuide)
                 }
             }
-            appSection
-            frameSection
             Section {
-                LabeledContent("Version", value: Brand.version)
-                Link("kapis on GitHub", destination: Brand.website)
+                LabeledContent("Version \(Brand.version)") {
+                    Link("GitHub", destination: Brand.website)
+                }
             }
         }
         .formStyle(.grouped)
-        .tint(Brand.tide)
-        .frame(minWidth: 420, minHeight: 360)
+        .tint(Brand.control)
+        .frame(minWidth: 400, minHeight: 320)
     }
 
-    private var appSection: some View {
-        Section("Frames for single apps") {
-            ForEach(model.rules.apps.keys.sorted { AppFrameRow.name($0) < AppFrameRow.name($1) }, id: \.self) { id in
-                AppFrameRow(model: model, app: .init(bundleID: id, name: AppFrameRow.name(id)))
-            }
-            if model.rules.apps.isEmpty {
-                Text("Every app uses the usual frame.").foregroundStyle(.secondary)
-            }
-            Button("Add an App…", action: addApp)
-        }
-    }
-
-    private var frameSection: some View {
-        Section("Your frames") {
-            ForEach(model.library.frames.filter { !model.library.isBuiltIn($0.id) }) { pack in
-                LabeledContent {
-                    Button("Remove", role: .destructive) { model.removeFrame(pack.id) }
-                } label: {
-                    Text(pack.name)
-                    Text("By \(pack.author) · \(pack.license)")
-                }
-            }
-            ForEach(model.library.problems) { problem in
-                Label {
-                    Text(problem.folder.lastPathComponent)
-                    Text(problem.message)
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Brand.lamp)
-                }
-            }
-            HStack {
-                Button("Add a Frame…") { model.addFrame() }
-                Button("Show Folder") { model.showFramesFolder() }
-                Button("Reload") { model.reloadFrames() }
-                Spacer()
-                Link("Make your own", destination: Brand.frameGuide)
-            }
-        }
+    private var apps: [AppModel.App] {
+        model.rules.apps.keys.map(AppModel.App.init(bundleID:)).sorted { $0.name < $1.name }
     }
 
     private func addApp() {

@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "id": "blocks",
+  "name": "Blocks",
+  "category": "Modern",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 40,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": [
+      "halves.png",
+      "stripes.png",
+      "corners.png",
+      "slope.png",
+      "quarter.png",
+      "sun.png",
+      "petals.png",
+      "moon.png",
+      "rings.png",
+      "leaf.png",
+      "dots.png"
+    ],
+    "right": [
+      "quarter.png",
+      "bars.png",
+      "petals.png",
+      "slope.png",
+      "halves.png",
+      "sun.png",
+      "moon.png",
+      "rings.png",
+      "corners.png",
+      "leaf.png",
+      "dots.png"
+    ],
+    "bottom": [
+      "stripes.png",
+      "corners.png",
+      "moon.png",
+      "halves.png",
+      "petals.png",
+      "slope.png",
+      "sun.png",
+      "quarter.png",
+      "dots.png",
+      "leaf.png",
+      "rings.png"
+    ],
+    "left": [
+      "dots.png",
+      "bars.png",
+      "corners.png",
+      "moon.png",
+      "sun.png",
+      "quarter.png",
+      "leaf.png",
+      "slope.png",
+      "rings.png",
+      "petals.png",
+      "halves.png"
+    ]
+  },
+  "edgeFit": "repeat",
+  "overlays": [],
+  "dark": null
+}

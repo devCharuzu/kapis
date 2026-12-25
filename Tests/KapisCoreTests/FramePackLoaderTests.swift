@@ -154,10 +154,12 @@ final class FrameLibraryTests: XCTestCase {
     func testStarterFramesAllLoadInOrder() throws {
         let library = try library()
         XCTAssertEqual(library.problems, [])
-        XCTAssertEqual(library.categories.map(\.name), ["Filipino", "Modern", "Classic", "Playful"])
-        XCTAssertEqual(library.categories.map { $0.frames.map(\.id) }, [
-            ["banig", "bintana"], ["mercury", "denim"], ["gilded", "lace"], ["bloom", "postcard", "nightlight", "picnic"],
-        ])
+        XCTAssertEqual(library.categories.map(\.name), ["Filipino", "Modern", "Classic", "Playful", "Nature"])
+        XCTAssertEqual(library.categories.flatMap(\.frames).map(\.id), FrameLibrary.builtInOrder)
+        for category in library.categories {
+            // The menu shows six without scrolling.
+            XCTAssertTrue((5...6).contains(category.frames.count), category.name)
+        }
     }
 
     func testAddCopiesOnlyTheFilesItUses() throws {
@@ -195,8 +197,8 @@ final class FrameLibraryTests: XCTestCase {
             _ = try builder.load()
             try library.add(builder.folder)
         }
-        XCTAssertEqual(library.categories.map(\.name), ["Filipino", "Modern", "Classic", "Playful", "Spooky", "More"])
-        XCTAssertEqual(library.categories[1].frames.map(\.id), ["mercury", "denim", "a"])
+        XCTAssertEqual(library.categories.map(\.name), ["Filipino", "Modern", "Classic", "Playful", "Nature", "Spooky", "More"])
+        XCTAssertEqual(library.categories[1].frames.last?.id, "a")
     }
 
     func testAPackCannotReplaceABuiltInFrame() throws {
@@ -213,7 +215,7 @@ final class FrameLibraryTests: XCTestCase {
         try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
         try Data("{".utf8).write(to: broken.appendingPathComponent("frame.json"))
         library.reload()
-        XCTAssertEqual(library.frames.count, 10)
+        XCTAssertEqual(library.frames.count, FrameLibrary.builtInOrder.count)
         XCTAssertEqual(library.problems.map { $0.folder.lastPathComponent }, ["broken"])
     }
 }

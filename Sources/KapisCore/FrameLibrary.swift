@@ -15,7 +15,11 @@ public struct FrameLibrary: Sendable {
     private var builtInIDs: Set<String> = []
 
     static let builtInOrder = [
-        "banig", "bintana", "mercury", "denim", "gilded", "lace", "bloom", "postcard", "nightlight", "picnic",
+        "banig", "bintana", "parol", "jeepney", "inabel",
+        "mercury", "glass", "neon", "aura", "blocks", "denim",
+        "gilded", "lace", "deco", "porcelain", "stained-glass",
+        "bloom", "postcard", "nightlight", "picnic", "candy",
+        "monstera", "bamboo", "tide", "frost", "autumn",
     ]
 
     public struct Category: Equatable, Sendable, Identifiable {
