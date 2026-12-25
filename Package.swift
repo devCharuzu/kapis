@@ -10,7 +10,8 @@ var products: [Product] = []
 
 #if os(macOS)
 targets += [
-    .target(name: "KapisUI", dependencies: ["KapisCore"]),
+    .target(name: "WindowGlance"),
+    .target(name: "KapisUI", dependencies: ["KapisCore", "WindowGlance"]),
     .executableTarget(name: "Kapis", dependencies: ["KapisUI"]),
     // Drives real windows and checks the running app. Never shipped.
     .executableTarget(name: "KapisE2E", dependencies: ["KapisCore"]),

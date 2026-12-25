@@ -1,5 +1,6 @@
 import AppKit
 import KapisCore
+import WindowGlance
 
 /// Reads the system's public list of windows. It needs no special permission,
 /// as kapis never asks for window titles or contents.
@@ -31,19 +32,11 @@ enum WindowList {
     }
 
     static func glance(at watched: [UInt32]) -> Glance {
-        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
-        // These arrays hold window numbers in place of pointers, so they cannot be bridged to Swift arrays.
-        let list = CGWindowListCreate(options, kCGNullWindowID)
-        let order = (0..<(list.map(CFArrayGetCount) ?? 0)).map { index in
-            UInt32(truncatingIfNeeded: UInt(bitPattern: CFArrayGetValueAtIndex(list, index)))
-        }
-        guard !watched.isEmpty else { return Glance(order: order, places: []) }
-        var numbers = watched.map { UnsafeRawPointer(bitPattern: UInt($0)) }
-        let wanted = CFArrayCreate(kCFAllocatorDefault, &numbers, numbers.count, nil)
-        let found = wanted.flatMap { CGWindowListCreateDescriptionFromArray($0) } as? [NSDictionary] ?? []
-        return Glance(order: order, places: found.map { entry in
-            (entry[kCGWindowBounds] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .null
-        })
+        var order = [UInt32](repeating: 0, count: 512)
+        let count = WindowGlanceOrder(&order, order.count)
+        var places = [CGRect](repeating: .null, count: watched.count)
+        WindowGlanceBounds(watched, watched.count, &places)
+        return Glance(order: Array(order.prefix(count)), places: places)
     }
 
     static var dockProcess: Int32? {
