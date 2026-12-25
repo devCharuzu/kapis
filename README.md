@@ -13,6 +13,7 @@ kapis needs macOS 14 or later, and runs on both Intel and Apple silicon Macs.
 
 1. Download the disk image from [Releases](https://github.com/devCharuzu/kapis/releases).
 2. Drag kapis to Applications, and open it.
+   If macOS says it cannot check the app, open System Settings, then Privacy & Security, and choose **Open Anyway**. This happens once, for builds that are not notarised by Apple.
 3. Look for the four-pane window in your menu bar.
 
 kapis has no Dock icon. If you cannot see it in the menu bar, open the app again to show its settings.
