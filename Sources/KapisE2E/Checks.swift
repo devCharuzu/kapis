@@ -1,0 +1,463 @@
+import AppKit
+import KapisCore
+
+@MainActor
+final class Checks {
+    private struct Shown {
+        let id: UInt32
+        let pid: Int32
+        let layer: Int
+        let bounds: CGRect
+        let owner: String
+    }
+
+    private let app: URL
+    private let output: URL
+    private let bundleID: String
+    private let library: FrameLibrary
+    private var kapis: Process?
+    private var testWindow: Process?
+    private let testInput = Pipe()
+    private var clicks = 0
+    private var failures: [String] = []
+    private var notes: [String] = []
+
+    init(app: URL, output: URL) {
+        self.app = app
+        self.output = output
+        let bundle = Bundle(url: app)!
+        bundleID = bundle.bundleIdentifier!
+        library = FrameLibrary(builtInFolder: bundle.resourceURL!.appendingPathComponent("Frames"),
+                               userFolder: URL(fileURLWithPath: "/nonexistent"))
+    }
+
+    func run() {
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        note("macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion), "
+            + "\(NSScreen.screens.count) screen, \(NSScreen.main!.frame.size), ×\(NSScreen.main!.backingScaleFactor)")
+
+        startTestWindow()
+        set("isOn", "-bool", "YES")
+        set("frame", "-string", "postcard")
+        startKapis()
+
+        checkFollowing()
+        checkEveryFrame()
+        checkSheetsAndSecondWindows()
+        checkMouse()
+        checkOtherApps()
+        checkRules()
+        checkMissionControl()
+        checkFullScreen()
+        checkCost()
+
+        // Closing the active app's window must clear the frame.
+        tell("activate")
+        expect("a frame before the last window closes") { self.isFramed() }
+        tell("hide")
+        expect("no frame once the window is gone") { self.panel() == nil }
+
+        kapis?.terminate()
+        testWindow?.terminate()
+        notes.forEach { print("NOTE  \($0)") }
+        print(failures.isEmpty ? "ALL PASSED" : "\(failures.count) FAILED")
+        let report = (notes.map { "NOTE \($0)" } + failures.map { "FAIL \($0)" }).joined(separator: "\n")
+        try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+        exit(failures.isEmpty ? 0 : 1)
+    }
+
+    // MARK: Checks
+
+    private func checkFollowing() {
+        expect("the frame appears around the active window") { self.isFramed() }
+        shoot("following")
+        for place in ["100 200 500 400", "700 150 300 260", "40 60 1100 640", "350 300 160 120", "250 250 801 603"] {
+            tell("place \(place)")
+            expect("the frame follows to \(place)") { self.isFramed() }
+        }
+        tell("place 300 300 90 70")
+        expect("no frame on a very small window") { self.panel() == nil }
+        tell("place 300 260 640 420")
+        expect("the frame returns at a normal size") { self.isFramed() }
+        checkColour()
+    }
+
+    /// Compares the screen with the pack's own colours, so a blank panel cannot pass.
+    private func checkColour() {
+        guard let target = target(), let picture = capture("colour") else { return note("no screenshot was possible") }
+        let scale = CGFloat(picture.pixelsWide) / NSScreen.main!.frame.width
+        // Postcard's paper, between the stripes and the lining, in the middle of the left side.
+        let x = Int((target.bounds.minX - 8) * scale), y = Int(target.bounds.midY * scale)
+        guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return note("no pixel at \(x), \(y)") }
+        let isPaper = colour.redComponent > 0.9 && colour.greenComponent > 0.9 && colour.blueComponent > 0.85
+        let isNight = colour.redComponent < 0.25 && colour.blueComponent < 0.35
+        expect("the frame is really drawn (\(colour))", within: 0) { isPaper || isNight }
+    }
+
+    private func checkEveryFrame() {
+        for pack in library.frames {
+            restartKapis(frame: pack.id)
+            expect("\(pack.name) fits the window") { self.isFramed(by: pack.id) }
+            shoot("frame-\(pack.id)")
+        }
+        set("thin", "-bool", "YES")
+        restartKapis(frame: "bloom")
+        expect("the thin size fits the window") { self.isFramed(by: "bloom", scale: FrameLayout.thinScale) }
+        shoot("frame-bloom-thin")
+        set("thin", "-bool", "NO")
+        restartKapis(frame: "postcard")
+    }
+
+    private func checkSheetsAndSecondWindows() {
+        tell("sheet")
+        pause(1)
+        expect("a sheet keeps the frame on its parent window") { self.isFramed() }
+        shoot("sheet")
+        tell("endsheet")
+        pause(1)
+        tell("second")
+        expect("the frame moves to a new window in the same app") {
+            guard let front = self.windows(of: self.testWindow!).first else { return false }
+            return front.bounds.width == 500 && self.isFramed(front)
+        }
+        shoot("second-window")
+        tell("closesecond")
+        expect("the frame goes back when that window closes") { self.isFramed() }
+    }
+
+    private func checkMouse() {
+        guard CGPreflightPostEventAccess() else { return note("mouse checks skipped: this session may not post clicks") }
+        tell("activate")
+        tell("place 300 260 640 420")
+        expect("a frame before the mouse checks") { self.isFramed() }
+        guard let start = target()?.bounds else { return }
+
+        // A click on the frame itself must reach whatever is under it, not kapis.
+        let before = clicks
+        click(CGPoint(x: start.midX, y: start.midY))
+        expect("clicks reach the window inside the frame") { self.clicks == before + 1 }
+
+        // Drag the title bar.
+        let grip = CGPoint(x: start.midX, y: start.minY + 10)
+        mouse(.leftMouseDown, grip)
+        for step in 1...20 {
+            mouse(.leftMouseDragged, CGPoint(x: grip.x + CGFloat(step) * 5, y: grip.y + CGFloat(step) * 3))
+            pause(0.02)
+        }
+        let moved = target()!.bounds != start
+        pause(0.4)
+        let shotDuringDrag = capture("drag-middle")
+        if moved {
+            if let shotDuringDrag, let bounds = target()?.bounds {
+                let scale = CGFloat(shotDuringDrag.pixelsWide) / NSScreen.main!.frame.width
+                let colour = shotDuringDrag.colorAt(x: Int((bounds.minX - 8) * scale), y: Int(bounds.midY * scale))?
+                    .usingColorSpace(.sRGB)
+                expect("the frame is hidden during a drag (\(String(describing: colour)))", within: 0) {
+                    guard let colour else { return false }
+                    return !(colour.redComponent > 0.95 && colour.greenComponent > 0.95 && colour.blueComponent > 0.9)
+                }
+            }
+        } else {
+            note("the title bar did not move under a simulated drag")
+        }
+        mouse(.leftMouseUp, CGPoint(x: grip.x + 100, y: grip.y + 60))
+        expect("the frame returns after a drag") { self.isFramed() }
+        pause(0.4)
+        shoot("drag-after")
+
+        // Resize from each corner and side, with the frame on.
+        for (name, x, y) in [("bottom right", 1.0, 1.0), ("bottom left", 0.0, 1.0), ("top right", 1.0, 0.0), ("right", 1.0, 0.5),
+                             ("bottom", 0.5, 1.0), ("left", 0.0, 0.5)] {
+            guard let box = target()?.bounds else { return }
+            // Just inside the edge, where macOS starts a resize.
+            let from = CGPoint(x: x == 1 ? box.maxX - 1 : x == 0 ? box.minX + 1 : box.midX,
+                               y: y == 1 ? box.maxY - 1 : y == 0 ? box.minY + 1 : box.midY)
+            let out = CGVector(dx: x == 1 ? -3 : x == 0 ? 3 : 0, dy: y == 1 ? -3 : y == 0 ? 3 : 0)
+            mouse(.mouseMoved, from)
+            pause(0.1)
+            mouse(.leftMouseDown, from)
+            var worst = 0.0
+            for step in 1...10 {
+                mouse(.leftMouseDragged, CGPoint(x: from.x + out.dx * CGFloat(step), y: from.y + out.dy * CGFloat(step)))
+                let began = Date()
+                while !isFramed(), Date().timeIntervalSince(began) < 0.5 { pause(0.004) }
+                worst = max(worst, Date().timeIntervalSince(began))
+            }
+            mouse(.leftMouseUp, CGPoint(x: from.x + out.dx * 10, y: from.y + out.dy * 10))
+            let resized = target()?.bounds.size != box.size
+            if resized { note(String(format: "resizing from the %@: at most %.0f ms behind", name, worst * 1000)) }
+            expect("resizing from the \(name) works with the frame on") { resized && self.isFramed() }
+        }
+        tell("place 300 260 640 420")
+    }
+
+    private func checkOtherApps() {
+        // The plan's list: Finder, Safari, another browser, a code editor, an Office app.
+        let apps: [(name: String, id: String, file: String?)] = [
+            ("Finder", "com.apple.finder", NSHomeDirectory()), ("Safari", "com.apple.Safari", nil),
+            ("TextEdit", "com.apple.TextEdit", "/etc/hosts"), ("Chrome", "com.google.Chrome", nil),
+            ("Firefox", "org.mozilla.firefox", nil), ("Edge", "com.microsoft.edgemac", nil),
+            ("VS Code", "com.microsoft.VSCode", nil), ("Xcode", "com.apple.dt.Xcode", nil),
+        ]
+        for app in apps {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id) else {
+                note("\(app.name) is not installed here")
+                continue
+            }
+            let options = NSWorkspace.OpenConfiguration()
+            options.activates = true
+            if let file = app.file {
+                NSWorkspace.shared.open([URL(fileURLWithPath: file)], withApplicationAt: url, configuration: options)
+            } else {
+                NSWorkspace.shared.openApplication(at: url, configuration: options)
+            }
+            var picked: TargetWindow?
+            let opened = wait(25) {
+                guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == app.id else { return false }
+                picked = self.targetOfFrontApp()
+                return picked != nil
+            }
+            guard opened else {
+                note("\(app.name) did not open a normal window here")
+                continue
+            }
+            pause(2)
+            expect("\(app.name) gets a frame") {
+                guard let now = self.targetOfFrontApp() else { return false }
+                return self.isFramed(Shown(id: now.id, pid: 0, layer: 0, bounds: now.bounds, owner: app.name))
+            }
+            shoot("app-\(app.name.lowercased().replacingOccurrences(of: " ", with: "-"))")
+            NSRunningApplication.runningApplications(withBundleIdentifier: app.id).forEach {
+                if app.id == "com.apple.finder" { $0.hide() } else { $0.forceTerminate() }
+            }
+            pause(1)
+        }
+        tell("activate")
+        expect("the frame comes back to the test window") { self.isFramed() }
+    }
+
+    private func checkRules() {
+        set("isOn", "-bool", "NO")
+        restartKapis(frame: "postcard")
+        pause(1)
+        expect("switched off means no frame", within: 0) { self.panel() == nil }
+        set("isOn", "-bool", "YES")
+        set("appFrames", "-dict", "com.apple.finder", "-")
+        restartKapis(frame: "postcard")
+        expect("other apps keep the frame") { self.isFramed() }
+        NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory()))
+        if wait(10, { self.targetOfFrontApp() != nil && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" }) {
+            expect("an app set to no frame has none") { self.panel() == nil }
+        } else {
+            note("Finder did not come to the front for the rule check")
+        }
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").forEach { $0.hide() }
+        set("appFrames", "-dict")
+        tell("activate")
+        expect("the frame returns after the rule check") { self.isFramed() }
+    }
+
+    private func checkMissionControl() {
+        let before = describeSystemWindows()
+        run("/usr/bin/open", "-a", "Mission Control")
+        pause(2)
+        shoot("mission-control")
+        let during = describeSystemWindows()
+        note("system windows, normally: \(before)")
+        note("system windows, Mission Control: \(during)")
+        note("frame during Mission Control: \(panel().map { "\($0.bounds)" } ?? "hidden"), window \(target()?.bounds ?? .zero)")
+        run("/usr/bin/open", "-a", "Mission Control")
+        pause(1.5)
+        tell("activate")
+        expect("the frame is right after Mission Control") { self.isFramed() }
+    }
+
+    private func checkFullScreen() {
+        tell("fullscreen")
+        pause(3)
+        expect("no frame in full screen") { self.panel() == nil }
+        shoot("full-screen")
+        tell("fullscreen")
+        pause(3)
+        expect("the frame returns after full screen", within: 5) { self.isFramed() }
+        shoot("after-full-screen")
+    }
+
+    private func checkCost() {
+        guard let kapis else { return }
+        pause(3)
+        let first = usage(kapis.processIdentifier)
+        let seconds = 20.0
+        pause(seconds)
+        let last = usage(kapis.processIdentifier)
+        let share = (last.cpu - first.cpu) / seconds * 100
+        let megabytes = Double(last.memory) / 1_048_576
+        note(String(format: "at rest: %.2f%% of one processor core, %.1f MB of memory", share, megabytes))
+        expect(String(format: "under 1%% processor use at rest (%.2f%%)", share), within: 0) { share < 1 }
+        expect(String(format: "under 80 MB of memory (%.1f MB)", megabytes), within: 0) { megabytes < 80 }
+    }
+
+    // MARK: What is on screen
+
+    private func shown() -> [Shown] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[CFString: Any]] ?? []
+        return list.map {
+            Shown(id: ($0[kCGWindowNumber] as? NSNumber)?.uint32Value ?? 0,
+                  pid: ($0[kCGWindowOwnerPID] as? NSNumber)?.int32Value ?? 0,
+                  layer: ($0[kCGWindowLayer] as? NSNumber)?.intValue ?? 0,
+                  bounds: CGRect(dictionaryRepresentation: $0[kCGWindowBounds] as! CFDictionary) ?? .zero,
+                  owner: $0[kCGWindowOwnerName] as? String ?? "?")
+        }
+    }
+
+    private func windows(of process: Process) -> [Shown] {
+        shown().filter { $0.pid == process.processIdentifier && $0.layer == 0 && $0.bounds.width > 50 }
+    }
+    private func panel() -> Shown? { kapis.flatMap { windows(of: $0).first } }
+    /// The test app's largest window: its sheet is smaller.
+    private func target() -> Shown? {
+        testWindow.flatMap { windows(of: $0).max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height } }
+    }
+
+    private func targetOfFrontApp() -> TargetWindow? {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
+        let height = NSScreen.screens[0].frame.height
+        return WindowPicker.target(
+            in: shown().map { WindowInfo(id: $0.id, processID: $0.pid, layer: $0.layer, alpha: 1, bounds: $0.bounds) },
+            activeProcess: front.processIdentifier,
+            screens: NSScreen.screens.map { CGRect(x: $0.frame.minX, y: height - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height) })
+    }
+
+    private var currentFrame = "postcard"
+
+    /// The panel is exactly where the layout says, and directly above its window.
+    private func isFramed(_ window: Shown? = nil, by id: String? = nil, scale: CGFloat = 1) -> Bool {
+        guard let window = window ?? target(), let panel = panel(),
+              let pack = library.frames.first(where: { $0.id == id ?? currentFrame }) else { return false }
+        let layout = FrameLayout(pack: pack, dark: false, windowSize: window.bounds.size, cornerRadius: 20,
+                                 scale: scale, pixelsPerPoint: NSScreen.main!.backingScaleFactor)
+        let wanted = CGRect(x: window.bounds.minX - layout.left, y: window.bounds.minY - layout.top,
+                            width: layout.size.width, height: layout.size.height)
+        guard abs(panel.bounds.minX - wanted.minX) <= 1, abs(panel.bounds.minY - wanted.minY) <= 1,
+              abs(panel.bounds.maxX - wanted.maxX) <= 1, abs(panel.bounds.maxY - wanted.maxY) <= 1 else { return false }
+        let order = shown().filter { $0.layer == 0 }
+        guard let ours = order.firstIndex(where: { $0.id == panel.id }),
+              let theirs = order.firstIndex(where: { $0.id == window.id }) else { return false }
+        return ours == theirs - 1
+    }
+
+    private func describeSystemWindows() -> String {
+        var counts: [String: Int] = [:]
+        for window in shown() where window.pid != kapis?.processIdentifier && window.pid != testWindow?.processIdentifier {
+            counts["\(window.owner) layer \(window.layer) \(Int(window.bounds.width))x\(Int(window.bounds.height))", default: 0] += 1
+        }
+        return counts.map { "\($0.key) ×\($0.value)" }.sorted().joined(separator: "; ")
+    }
+
+    // MARK: Tools
+
+    private func expect(_ name: String, within seconds: Double = 3, _ check: @escaping () -> Bool) {
+        let began = Date()
+        if wait(seconds, check) {
+            print(String(format: "PASS  %@ (%.0f ms)", name, Date().timeIntervalSince(began) * 1000))
+        } else {
+            let detail = "panel \(panel()?.bounds ?? .zero), window \(target()?.bounds ?? .zero)"
+            print("FAIL  \(name): \(detail)")
+            failures.append("\(name): \(detail)")
+            shoot("fail-\(failures.count)")
+        }
+        fflush(stdout)
+    }
+
+    private func wait(_ seconds: Double, _ check: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        repeat {
+            if check() { return true }
+            pause(0.01)
+        } while Date() < end
+        return false
+    }
+
+    private func pause(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+    private func note(_ text: String) { notes.append(text) }
+
+    private func startTestWindow() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        process.arguments = ["window"]
+        process.standardInput = testInput
+        let results = Pipe()
+        process.standardOutput = results
+        results.fileHandleForReading.readabilityHandler = { handle in
+            let count = String(decoding: handle.availableData, as: UTF8.self).components(separatedBy: "click").count - 1
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.clicks += count } }
+        }
+        try! process.run()
+        testWindow = process
+        expect("the test window opens", within: 15) { self.target() != nil }
+        expect("the test window is active", within: 5) {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier
+        }
+    }
+
+    private func tell(_ command: String) { testInput.fileHandleForWriting.write(Data((command + "\n").utf8)) }
+
+    private func startKapis() {
+        let process = Process()
+        process.executableURL = app.appendingPathComponent("Contents/MacOS/Kapis")
+        try! process.run()
+        kapis = process
+    }
+
+    private func restartKapis(frame: String) {
+        kapis?.terminate()
+        kapis?.waitUntilExit()
+        set("frame", "-string", frame)
+        currentFrame = frame
+        startKapis()
+        tell("activate")
+    }
+
+    private func set(_ key: String, _ value: String...) { run("/usr/bin/defaults", ["write", bundleID, key] + value) }
+    private func run(_ tool: String, _ arguments: String...) { run(tool, arguments) }
+    private func run(_ tool: String, _ arguments: [String]) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        try? process.run()
+        process.waitUntilExit()
+    }
+
+    private func shoot(_ name: String) {
+        pause(0.3)
+        run("/usr/sbin/screencapture", "-x", output.appendingPathComponent("\(name).png").path)
+    }
+
+    private func capture(_ name: String) -> NSBitmapImageRep? {
+        shoot(name)
+        return (try? Data(contentsOf: output.appendingPathComponent("\(name).png"))).flatMap(NSBitmapImageRep.init(data:))
+    }
+
+    private func mouse(_ type: CGEventType, _ point: CGPoint) {
+        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
+    private func click(_ point: CGPoint) {
+        mouse(.mouseMoved, point)
+        pause(0.1)
+        mouse(.leftMouseDown, point)
+        pause(0.05)
+        mouse(.leftMouseUp, point)
+    }
+
+    private func usage(_ pid: Int32) -> (cpu: Double, memory: UInt64) {
+        var info = rusage_info_v4()
+        _ = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
+        }
+        var base = mach_timebase_info_data_t()
+        mach_timebase_info(&base)
+        let ticks = Double(info.ri_user_time + info.ri_system_time)
+        return (ticks * Double(base.numer) / Double(base.denom) / 1e9, info.ri_phys_footprint)
+    }
+}

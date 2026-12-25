@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  app:
+    name: Build and unit tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: swift test
+        env:
+          KAPIS_SNAPSHOTS: ${{ github.workspace }}/dist/snapshots
+      - name: Build the app and the checker
+        run: |
+          scripts/build-app.sh
+          scripts/build-dmg.sh
+          swift build -c release --product KapisE2E --arch arm64 --arch x86_64
+          cp "$(swift build -c release --product KapisE2E --arch arm64 --arch x86_64 --show-bin-path)/KapisE2E" dist/
+          # An app bundle loses its permissions in an artifact, so send it as one file.
+          tar -czf dist/kapis-ci.tgz -C dist Kapis.app KapisE2E
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: |
+            dist/kapis-ci.tgz
+            dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snapshots
+          path: dist/snapshots
+
+  # The one app built above, on each version of macOS that GitHub hosts.
+  desktop:
+    name: Desktop check (${{ matrix.os }})
+    needs: app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+      - run: tar -xzf kapis-ci.tgz
+      - name: Drive real windows
+        run: ./KapisE2E run Kapis.app shots
+      - name: Report
+        if: always()
+        run: |
+          # Shown on the run's page, so results can be read without opening the log.
+          while IFS= read -r line; do echo "::notice title=${{ matrix.os }}::$line"; done < shots/report.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: shots

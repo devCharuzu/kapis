@@ -1,0 +1,65 @@
+import Foundation
+
+/// One entry from the system's list of windows. Bounds use the system's own
+/// coordinates: (0, 0) is the main screen's top left corner and y goes down.
+public struct WindowInfo: Equatable, Sendable {
+    public let id: UInt32
+    public let processID: Int32
+    public let layer: Int
+    public let alpha: Double
+    public let bounds: CGRect
+
+    public init(id: UInt32, processID: Int32, layer: Int, alpha: Double, bounds: CGRect) {
+        self.id = id
+        self.processID = processID
+        self.layer = layer
+        self.alpha = alpha
+        self.bounds = bounds
+    }
+}
+
+public struct TargetWindow: Equatable, Sendable {
+    public let id: UInt32
+    public let bounds: CGRect
+    public init(id: UInt32, bounds: CGRect) {
+        self.id = id
+        self.bounds = bounds
+    }
+}
+
+public enum WindowPicker {
+    /// Chooses the window to frame, or nil when no window should have one.
+    /// - Parameters:
+    ///   - windows: every window on screen, front to back.
+    ///   - screens: every display, in the same coordinates as the windows.
+    public static func target(in windows: [WindowInfo], activeProcess: Int32, screens: [CGRect]) -> TargetWindow? {
+        // Layer 0 leaves out menus, tooltips, palettes and picture-in-picture video.
+        let candidates = windows.filter {
+            $0.processID == activeProcess && $0.layer == 0 && $0.alpha > 0.05
+                && $0.bounds.width >= FrameLayout.minimumWindow.width
+                && $0.bounds.height >= FrameLayout.minimumWindow.height
+        }
+        guard var chosen = candidates.first else { return nil }
+        // A sheet is its own window, centred in front of its parent. Frame the parent.
+        for behind in candidates.dropFirst() where isSheet(chosen.bounds, of: behind.bounds) {
+            chosen = behind
+        }
+        guard !screens.contains(where: { fills(chosen.bounds, screen: $0) }) else { return nil }
+        return TargetWindow(id: chosen.id, bounds: chosen.bounds)
+    }
+
+    private static func isSheet(_ sheet: CGRect, of parent: CGRect) -> Bool {
+        abs(sheet.midX - parent.midX) <= 1.5
+            && sheet.width < parent.width && sheet.height < parent.height
+            && parent.insetBy(dx: -1, dy: -1).contains(sheet)
+    }
+
+    /// True for full screen and split view, and for a window with no room for a frame around it.
+    private static func fills(_ window: CGRect, screen: CGRect) -> Bool {
+        guard window.intersects(screen), window.maxY >= screen.maxY - 1 else { return false }
+        let fullHeight = window.minY <= screen.minY + 1
+        let fullWidth = window.minX <= screen.minX + 1 && window.maxX >= screen.maxX - 1
+        // The menu bar, or a camera notch, can take up to 44 points above a window with nothing else around it.
+        return fullHeight || (fullWidth && window.minY <= screen.minY + 44)
+    }
+}

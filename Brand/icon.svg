@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="kapis">
+<rect width="200" height="200" rx="46" fill="#12403E"/>
+<rect x="20" y="20" width="160" height="160" rx="20" fill="#C98B4E"/>
+<g><rect x="30" y="30" width="42" height="42" rx="9" fill="#F7F1E6"/>
+<rect x="79" y="30" width="42" height="42" rx="9" fill="#E3E9F4"/>
+<rect x="128" y="30" width="42" height="42" rx="9" fill="#FBE7DC"/>
+<rect x="30" y="79" width="42" height="42" rx="9" fill="#DDEFE9"/>
+<rect x="79" y="79" width="42" height="42" rx="9" fill="#F7F1E6"/>
+<rect x="128" y="79" width="42" height="42" rx="9" fill="#FFC24B"/>
+<rect x="30" y="128" width="42" height="42" rx="9" fill="#FBE7DC"/>
+<rect x="79" y="128" width="42" height="42" rx="9" fill="#DDEFE9"/>
+<rect x="128" y="128" width="42" height="42" rx="9" fill="#E3E9F4"/>
+</g><g fill="none" stroke="#12403E" stroke-opacity="0.2" stroke-width="2.4" stroke-linecap="round"><path d="M48 32A18 18 0 0 1 32 48M59 32A29 29 0 0 1 32 59"/>
+<path d="M103 32A18 18 0 0 0 119 48M92 32A29 29 0 0 0 119 59"/>
+<path d="M146 32A18 18 0 0 1 130 48M157 32A29 29 0 0 1 130 59"/>
+<path d="M54 81A18 18 0 0 0 70 97M43 81A29 29 0 0 0 70 108"/>
+<path d="M97 81A18 18 0 0 1 81 97M108 81A29 29 0 0 1 81 108"/>
+<path d="M152 81A18 18 0 0 0 168 97M141 81A29 29 0 0 0 168 108"/>
+<path d="M48 130A18 18 0 0 1 32 146M59 130A29 29 0 0 1 32 157"/>
+<path d="M103 130A18 18 0 0 0 119 146M92 130A29 29 0 0 0 119 157"/>
+<path d="M146 130A18 18 0 0 1 130 146M157 130A29 29 0 0 1 130 157"/>
+</g>
+</svg>

@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "postcard",
+  "name": "Postcard",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 42,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": "top.png",
+    "right": "right.png",
+    "bottom": "bottom.png",
+    "left": "left.png"
+  },
+  "edgeFit": "repeat",
+  "lining": {
+    "color": "#C9D3DC",
+    "width": 1.5
+  },
+  "overlays": [],
+  "dark": {
+    "corners": [
+      "dark-top-left.png",
+      "dark-top-right.png",
+      "dark-bottom-right.png",
+      "dark-bottom-left.png"
+    ],
+    "edges": {
+      "top": "dark-top.png",
+      "right": "dark-right.png",
+      "bottom": "dark-bottom.png",
+      "left": "dark-left.png"
+    },
+    "lining": {
+      "color": "#40525F",
+      "width": 1.5
+    }
+  }
+}

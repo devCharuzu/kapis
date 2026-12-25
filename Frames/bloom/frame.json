@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "id": "bloom",
+  "name": "Bloom",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "pixel",
+  "thickness": 55,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": [
+      "top-vine.png",
+      "top-purple.png",
+      "top-vine.png",
+      "top-pink.png",
+      "top-vine.png",
+      "top-orange.png"
+    ],
+    "right": [
+      "right-vine.png",
+      "right-purple.png",
+      "right-vine.png",
+      "right-pink.png",
+      "right-vine.png",
+      "right-orange.png"
+    ],
+    "bottom": [
+      "bottom-vine.png",
+      "bottom-purple.png",
+      "bottom-vine.png",
+      "bottom-pink.png",
+      "bottom-vine.png",
+      "bottom-orange.png"
+    ],
+    "left": [
+      "left-vine.png",
+      "left-purple.png",
+      "left-vine.png",
+      "left-pink.png",
+      "left-vine.png",
+      "left-orange.png"
+    ]
+  },
+  "edgeFit": "repeat",
+  "overlays": [],
+  "dark": null
+}

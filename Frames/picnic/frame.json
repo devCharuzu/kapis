@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "id": "picnic",
+  "name": "Picnic",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 45,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": "top.png",
+    "right": "right.png",
+    "bottom": "bottom.png",
+    "left": "left.png"
+  },
+  "edgeFit": "repeat",
+  "lining": {
+    "color": "#FFFFFF",
+    "width": 6,
+    "stitch": "#D92B3A"
+  },
+  "overlays": [],
+  "dark": {
+    "corners": [
+      "dark-top-left.png",
+      "dark-top-right.png",
+      "dark-bottom-right.png",
+      "dark-bottom-left.png"
+    ],
+    "edges": {
+      "top": "dark-top.png",
+      "right": "dark-right.png",
+      "bottom": "dark-bottom.png",
+      "left": "dark-left.png"
+    },
+    "lining": {
+      "color": "#3A1418",
+      "width": 6,
+      "stitch": "#F0606C"
+    }
+  }
+}

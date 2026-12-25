@@ -1,0 +1,3 @@
+import KapisUI
+
+KapisApp.run()

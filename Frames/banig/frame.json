@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "id": "banig",
+  "name": "Banig",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 40,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": [
+      "diamond-1.png",
+      "diamond-2.png",
+      "diamond-3.png",
+      "diamond-4.png"
+    ],
+    "right": [
+      "diamond-1.png",
+      "diamond-2.png",
+      "diamond-3.png",
+      "diamond-4.png"
+    ],
+    "bottom": [
+      "diamond-1.png",
+      "diamond-2.png",
+      "diamond-3.png",
+      "diamond-4.png"
+    ],
+    "left": [
+      "diamond-1.png",
+      "diamond-2.png",
+      "diamond-3.png",
+      "diamond-4.png"
+    ]
+  },
+  "edgeFit": "repeat",
+  "lining": {
+    "color": "#5A2A86",
+    "width": 4
+  },
+  "overlays": [],
+  "dark": null
+}
