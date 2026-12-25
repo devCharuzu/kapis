@@ -13,21 +13,31 @@ kapis needs macOS 14 or later, and runs on both Intel and Apple silicon Macs.
 
 ### 1. Download kapis
 
-1. Download **Kapis-0.1.0.dmg** from the [latest release](https://github.com/devCharuzu/kapis/releases/latest). Skip the two "Source code" files, which are for developers.
-2. Open the file, and drag **Kapis** onto **Applications**.
-3. Open **Kapis** from your Applications folder.
+1. Open the [latest release](https://github.com/devCharuzu/kapis/releases/latest), and download the file that ends in **.dmg**. Skip the two "Source code" files, which are for developers.
+2. Open the downloaded file, and drag **kapis** onto **Applications**.
+3. Open **kapis** from your Applications folder.
 
 ### 2. Allow it in Privacy & Security
 
-macOS blocks kapis the first time, and says that Apple could not verify it. This is expected: Apple only checks apps from paid developer accounts, and kapis does not have one yet.
+macOS blocks kapis the first time you open it. This is expected: Apple only checks apps from paid developer accounts, and kapis does not have one yet.
 
-1. In the message, click **Done**. Do not click **Move to Trash**, because that deletes kapis.
+1. Click **Done**. Do not click the blue **Move to Trash** button, because it deletes kapis.
+
+   <img src="docs/install/1-done.png" width="312" alt="The message “kapis” Not Opened, with the Done button marked. It is below the blue Move to Trash button.">
+
 2. Open the Apple menu, at the top left of your screen, and choose **System Settings**.
 3. Click **Privacy & Security** in the sidebar, and scroll down to **Security**.
-4. Next to the message that Kapis was blocked, click **Open Anyway**.
-5. Click **Open Anyway** again, then enter your Mac password or use Touch ID.
+4. Next to **“kapis” was blocked to protect your Mac**, click **Open Anyway**.
 
-You do this once for each version you install.
+   <img src="docs/install/2-open-anyway.png" width="640" alt="System Settings, open at Privacy & Security. Under Security, the Open Anyway button is marked, next to: “kapis” was blocked to protect your Mac.">
+
+5. macOS asks once more. Click **Open Anyway** again, not the blue button.
+
+   <img src="docs/install/3-open-anyway-again.png" width="312" alt="The message Open “kapis”?, with the Open Anyway button marked. It is between Move to Trash and Done.">
+
+6. Enter your Mac password, or use Touch ID. kapis opens, and shows its menu.
+
+You may need to do this again when you install a new version.
 
 ### 3. Find it in the menu bar
 
@@ -37,11 +47,11 @@ Click the four-pane window at the top right of your screen, and pick a frame. ka
 
 | What you see | What to do |
 | --- | --- |
-| There is no **Open Anyway** button. | Open Kapis again, click **Done**, and go straight back to Privacy & Security. The button only stays for about an hour after you try to open the app. |
-| You have macOS 14, and the messages use other words. | The steps are the same. There is also a shortcut: hold Control, click Kapis in Applications, choose **Open**, then **Open** again. |
-| macOS says that Kapis is damaged. | Delete it, and download it again from the [latest release](https://github.com/devCharuzu/kapis/releases/latest). |
-| Your Mac belongs to a company or school. | It may not allow apps like this. Ask the person who looks after it. |
-| You cannot see kapis in the menu bar. | Open Kapis from Applications again, to show its settings. |
+| There is no **Open Anyway** button. | Open kapis again, click **Done**, and go straight back to Privacy & Security. The button only stays for about an hour after you try to open the app. |
+| You have macOS 14, and the messages use other words. | The steps are the same. There is also a shortcut: hold Control, click kapis in Applications, choose **Open**, then **Open** again. |
+| macOS wants an administrator, or your Mac belongs to a company or school. | Ask the person who looks after the Mac to allow kapis for you. |
+| macOS says that kapis is damaged. | Delete it, and download it again from the [latest release](https://github.com/devCharuzu/kapis/releases/latest). |
+| You cannot see kapis in the menu bar. | Open kapis from Applications again, to show its settings. |
 
 **To update**, choose **Quit kapis** from the ••• button in its menu, then follow the same steps with the new version. **To remove it**, quit kapis and drag it from Applications to the Trash.
 
