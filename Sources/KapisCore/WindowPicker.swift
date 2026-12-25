@@ -31,6 +31,9 @@ public struct TargetWindow: Equatable, Sendable {
 }
 
 public enum WindowPicker {
+    /// Anything fainter counts as hidden.
+    public static let minimumAlpha = 0.05
+
     /// Chooses the window to frame, or nil when no window should have one.
     /// - Parameters:
     ///   - windows: every window on screen, front to back.
@@ -38,7 +41,7 @@ public enum WindowPicker {
     public static func target(in windows: [WindowInfo], activeProcess: Int32, screens: [CGRect]) -> TargetWindow? {
         // Layer 0 leaves out menus, tooltips, palettes and picture-in-picture video.
         let candidates = windows.filter {
-            $0.processID == activeProcess && $0.layer == 0 && $0.alpha > 0.05
+            $0.processID == activeProcess && $0.layer == 0 && $0.alpha > minimumAlpha
                 && $0.bounds.width >= FrameLayout.minimumWindow.width
                 && $0.bounds.height >= FrameLayout.minimumWindow.height
         }

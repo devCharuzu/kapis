@@ -10,8 +10,13 @@ CF_ASSUME_NONNULL_BEGIN
 /// Writes at most `capacity`. CGWindowListCreate is public, but Swift cannot call it, so this does.
 CFIndex WindowGlanceOrder(uint32_t *order, CFIndex capacity);
 
-/// Writes where each window is. A window that is gone gets CGRectNull.
-void WindowGlanceBounds(const uint32_t *windows, CFIndex count, CGRect *bounds);
+typedef struct {
+    CGRect bounds;
+    double alpha;
+} WindowGlancePlace;
+
+/// Writes where each window is, and how solid. A window that is gone gets CGRectNull and 0.
+void WindowGlancePlaces(const uint32_t *windows, CFIndex count, WindowGlancePlace *places);
 
 CF_ASSUME_NONNULL_END
 

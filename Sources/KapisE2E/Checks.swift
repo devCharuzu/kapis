@@ -12,6 +12,7 @@ final class Checks {
         let layer: Int
         let bounds: CGRect
         let owner: String
+        var alpha = 1.0
     }
 
     private let app: URL
@@ -288,7 +289,12 @@ final class Checks {
         pause(1)
         let before = describeSystemWindows()
         run("/usr/bin/open", "-a", "Mission Control")
-        pause(1.5)
+        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+        guard wait(6, { self.shown().contains { $0.pid == dock && $0.layer == 18 } }) else {
+            shoot("mission-control-missing")
+            tell("closesecond")
+            return note("Mission Control did not open here")
+        }
         expect("no frame in Mission Control") { self.panel() == nil }
         pause(1)
         expect("the frame stays away until Mission Control closes", within: 0) { self.panel() == nil }
@@ -320,11 +326,13 @@ final class Checks {
         run("/usr/bin/defaults", "delete", bundleID)
         kapis?.terminate()
         kapis?.waitUntilExit()
+        // Control Center needs a moment to take away the old item.
+        pause(1.5)
         // On macOS 26 and later, menu bar items belong to Control Center. Ours is the one that appears with kapis.
         let earlier = Set(shown().filter { $0.layer == 25 }.map(\.id))
         startKapis()
         currentFrame = "banig"
-        expect("the menu opens by itself the first time") { self.menu() != nil }
+        expect("the menu opens by itself the first time", within: 10) { self.menu() != nil }
         expect("a new user starts with Banig") { self.isFramed(by: "banig") }
         pause(0.5)
         shoot("menu-first")
@@ -439,6 +447,10 @@ final class Checks {
         let last = usage(kapis.processIdentifier)
         let share = (last.cpu - first.cpu) / seconds * 100
         let megabytes = Double(last.memory) / 1_048_576
+        // What the system call behind each full look costs on this machine, to compare slow machines with fast ones.
+        let before = usage(getpid())
+        for _ in 0..<50 { _ = shown() }
+        note(String(format: "one full look costs %.2f ms on this machine", (usage(getpid()).cpu - before.cpu) * 20))
         note(String(format: "at rest: %.2f%% of one processor core, %.1f MB of memory", share, megabytes))
         expect(String(format: "under 1%% processor use at rest (%.2f%%)", share), within: 0) { share < 1 }
         expect(String(format: "under 80 MB of memory (%.1f MB)", megabytes), within: 0) { megabytes < 80 }
@@ -453,7 +465,8 @@ final class Checks {
                   pid: ($0[kCGWindowOwnerPID] as? NSNumber)?.int32Value ?? 0,
                   layer: ($0[kCGWindowLayer] as? NSNumber)?.intValue ?? 0,
                   bounds: CGRect(dictionaryRepresentation: $0[kCGWindowBounds] as! CFDictionary) ?? .zero,
-                  owner: $0[kCGWindowOwnerName] as? String ?? "?")
+                  owner: $0[kCGWindowOwnerName] as? String ?? "?",
+                  alpha: ($0[kCGWindowAlpha] as? NSNumber)?.doubleValue ?? 1)
         }
     }
 
@@ -470,7 +483,7 @@ final class Checks {
         guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
         let height = NSScreen.screens[0].frame.height
         return WindowPicker.target(
-            in: shown().map { WindowInfo(id: $0.id, processID: $0.pid, layer: $0.layer, alpha: 1, bounds: $0.bounds) },
+            in: shown().map { WindowInfo(id: $0.id, processID: $0.pid, layer: $0.layer, alpha: $0.alpha, bounds: $0.bounds) },
             activeProcess: front.processIdentifier,
             screens: NSScreen.screens.map { CGRect(x: $0.frame.minX, y: height - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height) })
     }
@@ -500,7 +513,7 @@ final class Checks {
             return "frame at \(panel.bounds), wanted \(wanted)"
         }
         let order = all.filter { $0.layer == 0 }
-        let known = all.map { WindowInfo(id: $0.id, processID: $0.pid, layer: $0.layer, alpha: 1, bounds: $0.bounds) }
+        let known = all.map { WindowInfo(id: $0.id, processID: $0.pid, layer: $0.layer, alpha: $0.alpha, bounds: $0.bounds) }
         guard WindowPicker.isInPlace(frame: panel.id, over: TargetWindow(id: window.id, bounds: window.bounds), in: known) else {
             return "order, front to back: " + order.map { "\($0.owner) \($0.id) \($0.bounds)" }.joined(separator: " > ")
         }

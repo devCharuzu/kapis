@@ -25,7 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let bundleID = Bundle.main.bundleIdentifier
-        if let bundleID, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).count > 1 {
+        // macOS can list a copy for a moment after it has quit, so ask whether its process still exists.
+        if let bundleID, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .contains(where: { $0 != .current && kill($0.processIdentifier, 0) == 0 }) {
             // Two copies would draw two frames.
             return NSApp.terminate(nil)
         }

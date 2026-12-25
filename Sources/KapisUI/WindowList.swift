@@ -25,18 +25,21 @@ enum WindowList {
     }
 
     /// Just enough to tell whether anything has changed: which windows are on screen, in order,
-    /// and where a few of them are. This costs far less than `read()`.
+    /// and the place and visibility of a few of them. This costs far less than `read()`.
     struct Glance: Equatable {
         let order: [UInt32]
         let places: [CGRect]
+        /// Windows fade in and out, as when leaving full screen, without moving at all.
+        let areVisible: [Bool]
     }
 
     static func glance(at watched: [UInt32]) -> Glance {
         var order = [UInt32](repeating: 0, count: 512)
         let count = WindowGlanceOrder(&order, order.count)
-        var places = [CGRect](repeating: .null, count: watched.count)
-        WindowGlanceBounds(watched, watched.count, &places)
-        return Glance(order: Array(order.prefix(count)), places: places)
+        var places = [WindowGlancePlace](repeating: .init(bounds: .null, alpha: 0), count: watched.count)
+        WindowGlancePlaces(watched, watched.count, &places)
+        return Glance(order: Array(order.prefix(count)), places: places.map(\.bounds),
+                      areVisible: places.map { $0.alpha > WindowPicker.minimumAlpha })
     }
 
     static var dockProcess: Int32? {

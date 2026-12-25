@@ -19,6 +19,7 @@ final class FrameController {
     /// What the screen looked like just before the last full look, and the active app's windows then.
     private var lastGlance: WindowList.Glance?
     private var watched: [UInt32] = []
+    private var lastCheck = 0.0
     /// The screen is asleep or locked, or another user is using the Mac.
     private var isAway = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -73,8 +74,21 @@ final class FrameController {
 
     /// The timer's check. At rest nearly every one finds nothing new, so it looks for changes before doing any work.
     private func check() {
-        if pace == .resting, let lastGlance, WindowList.glance(at: watched) == lastGlance { return }
+        if pace == .resting, let lastGlance {
+            // Windows seldom change by themselves. With nobody at the keyboard or mouse, one check a second is plenty.
+            let time = ProcessInfo.processInfo.systemUptime
+            if time - lastCheck < 0.9, Self.secondsSinceInput > 5 { return }
+            lastCheck = time
+            let now = WindowList.glance(at: watched)
+            // macOS can also put the frame away by itself, or leave it behind on another Space.
+            if now == lastGlance, now.order.contains(UInt32(panel.windowNumber)) == panel.isShowing { return }
+        }
         update()
+    }
+
+    /// Only how long ago, never what was pressed. This needs no permission.
+    private static var secondsSinceInput: Double {
+        CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
     }
 
     /// One full look at the screen, and one decision.

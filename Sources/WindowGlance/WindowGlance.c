@@ -14,9 +14,10 @@ CFIndex WindowGlanceOrder(uint32_t *order, CFIndex capacity) {
     return count;
 }
 
-void WindowGlanceBounds(const uint32_t *windows, CFIndex count, CGRect *bounds) {
+void WindowGlancePlaces(const uint32_t *windows, CFIndex count, WindowGlancePlace *places) {
     for (CFIndex i = 0; i < count; i++) {
-        bounds[i] = CGRectNull;
+        places[i].bounds = CGRectNull;
+        places[i].alpha = 0;
         const void *number = (const void *)(uintptr_t)windows[i];
         CFArrayRef one = CFArrayCreate(kCFAllocatorDefault, &number, 1, NULL);
         if (one == NULL) continue;
@@ -24,8 +25,13 @@ void WindowGlanceBounds(const uint32_t *windows, CFIndex count, CGRect *bounds) 
         CFRelease(one);
         if (found == NULL) continue;
         if (CFArrayGetCount(found) > 0) {
-            CFDictionaryRef box = CFDictionaryGetValue(CFArrayGetValueAtIndex(found, 0), kCGWindowBounds);
-            if (box != NULL && !CGRectMakeWithDictionaryRepresentation(box, &bounds[i])) bounds[i] = CGRectNull;
+            CFDictionaryRef window = CFArrayGetValueAtIndex(found, 0);
+            CFDictionaryRef box = CFDictionaryGetValue(window, kCGWindowBounds);
+            if (box != NULL && !CGRectMakeWithDictionaryRepresentation(box, &places[i].bounds)) {
+                places[i].bounds = CGRectNull;
+            }
+            CFNumberRef alpha = CFDictionaryGetValue(window, kCGWindowAlpha);
+            if (alpha != NULL) CFNumberGetValue(alpha, kCFNumberDoubleType, &places[i].alpha);
         }
         CFRelease(found);
     }

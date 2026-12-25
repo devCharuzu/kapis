@@ -12,6 +12,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private var clickMonitor: Any?
     /// Whether closing the menu should return to the user's app. Not when they clicked somewhere else themselves.
     private var goesBack = true
+    private var closedAt = 0.0
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
@@ -37,13 +38,20 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggleMenu)
         item.button?.toolTip = "kapis"
+        // Act on the press, as menus do.
+        item.button?.sendAction(on: .leftMouseDown)
         subscription = model.$rules.map(\.isOn).removeDuplicates().sink { [item] isOn in
             item.button?.image = Brand.menuBarIcon(isOn: isOn)
         }
     }
 
     @objc private func toggleMenu() {
-        popover.isShown ? close(goingBack: true) : showMenu()
+        // The press may have closed the menu already, just by landing outside it. Then it must not open it again.
+        if popover.isShown || ProcessInfo.processInfo.systemUptime - closedAt < 0.3 {
+            close(goingBack: true)
+        } else {
+            showMenu()
+        }
     }
 
     private func close(goingBack: Bool) {
@@ -62,6 +70,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
             MainActor.assumeIsolated { self?.close(goingBack: false) }
         }
     }
+
+    func popoverWillClose(_ notification: Notification) { closedAt = ProcessInfo.processInfo.systemUptime }
 
     func popoverDidClose(_ notification: Notification) {
         clickMonitor.map(NSEvent.removeMonitor)

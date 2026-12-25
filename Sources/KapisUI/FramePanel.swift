@@ -52,6 +52,9 @@ final class FramePanel: NSPanel {
         didSet { if hidesFromScreenshots != oldValue { sharingType = hidesFromScreenshots ? .none : .readOnly } }
     }
 
+    /// Whether the frame is meant to be on screen now.
+    private(set) var isShowing = false
+
     /// Draw again next time, even if nothing seems to have changed.
     func forgetLayout() { look = nil }
 
@@ -87,9 +90,11 @@ final class FramePanel: NSPanel {
             order(.above, relativeTo: Int(target.id))
         }
         setOpacity(1, fades: fades)
+        isShowing = true
     }
 
     func hide(fades: Bool) {
+        if !fades { isShowing = false }
         guard isVisible else { return }
         if fades {
             // Stay open while clear, as the end of the drag needs us again.
