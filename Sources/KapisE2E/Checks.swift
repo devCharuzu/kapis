@@ -41,6 +41,11 @@ final class Checks {
         note("macOS \(version.majorVersion).\(version.minorVersion).\(version.patchVersion), "
             + "\(NSScreen.screens.count) screen, \(NSScreen.main!.frame.size), ×\(NSScreen.main!.backingScaleFactor)")
 
+        if NSEvent.pressedMouseButtons != 0 {
+            note("the mouse button was still down from an earlier part, so it was let go")
+            mouse(.leftMouseUp, CGPoint(x: 400, y: 400))
+            pause(0.5)
+        }
         startTestWindow()
         set("isOn", "-bool", "YES")
         set("frame", "-string", "postcard")
@@ -299,7 +304,7 @@ final class Checks {
         guard wait(6, isOpen) else {
             shoot("mission-control-missing")
             tell("closesecond")
-            return note("Mission Control did not open here")
+            return note("Mission Control did not open here; the mouse is \(NSEvent.pressedMouseButtons == 0 ? "up" : "down")")
         }
         expect("no frame in Mission Control") { self.panel() == nil }
         pause(1)
@@ -516,7 +521,8 @@ final class Checks {
                 .map { "\($0[kCGWindowNumber] ?? "?") layer \($0[kCGWindowLayer] ?? "?") \(($0[kCGWindowBounds] as? [String: Any])?["Width"] ?? "?") wide" }
             let state = kapis?.isRunning == true ? "running" : "not running"
             let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
-            return "no frame (kapis is \(state), \(front) is in front, its windows: \(hidden.joined(separator: ", ")))"
+            let mouse = NSEvent.pressedMouseButtons == 0 ? "up" : "down"
+            return "no frame (kapis is \(state), \(front) is in front, mouse \(mouse), its windows: \(hidden.joined(separator: ", ")))"
         }
         guard let pack = library.frames.first(where: { $0.id == id ?? currentFrame }) else { return "no pack" }
         let layout = FrameLayout(pack: pack, dark: false, windowSize: window.bounds.size, cornerRadius: 20,
@@ -552,10 +558,23 @@ final class Checks {
         } else {
             let detail = misfit() ?? "the frame fits \(target()?.bounds ?? .zero)"
             print("FAIL  \(name): \(detail)")
+            print("      kapis says: \(reasons())")
             failures.append("\(name): \(detail)")
             shoot("fail-\(failures.count)")
         }
         fflush(stdout)
+    }
+
+    /// The last few reasons kapis gave for showing or hiding the frame.
+    private func reasons() -> String {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/log")
+        process.arguments = ["show", "--last", "20s", "--style", "compact", "--predicate", "subsystem == \"\(bundleID)\""]
+        process.standardOutput = pipe
+        try? process.run()
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return text.split(separator: "\n").filter { $0.contains(bundleID) }.suffix(8)
+            .map { "\($0.prefix(23).suffix(12)) \($0.components(separatedBy: "] ").last ?? "")" }.joined(separator: " | ")
     }
 
     private func wait(_ seconds: Double, _ check: () -> Bool) -> Bool {

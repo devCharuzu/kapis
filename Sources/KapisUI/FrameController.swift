@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import KapisCore
+import OSLog
 
 /// Watches the active window and keeps the frame around it.
 @MainActor
@@ -20,6 +21,10 @@ final class FrameController {
     private var lastGlance: WindowList.Glance?
     private var watched: [UInt32] = []
     private var lastCheck = 0.0
+    /// Says why the frame shows or hides, to help with bug reports. Read it with:
+    /// log show --last 5m --predicate 'subsystem == "io.github.devcharuzu.kapis"'
+    private let log = Logger(subsystem: "io.github.devcharuzu.kapis", category: "frame")
+    private var lastReason = ""
     /// The screen is asleep or locked, or another user is using the Mac.
     private var isAway = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -104,6 +109,7 @@ final class FrameController {
         guard !isAway, let app = activeApp, !app.isTerminated, let pack = model.frame(for: app.bundleIdentifier) else {
             machine = FollowMachine()
             panel.hide(fades: false)
+            report(isAway ? "hidden: the screen is asleep or locked" : "hidden: no frame for this app")
             // Nothing to follow. A notification will wake us.
             return setPace(.stopped)
         }
@@ -114,24 +120,33 @@ final class FrameController {
         let screens = WindowList.screens
         if WindowPicker.isMissionControlOpen(in: windows, screens: screens, processName: WindowList.processName) {
             panel.hide(fades: false)
+            report("hidden: Mission Control")
             return setPace(.resting)
         }
+        let target = WindowPicker.target(in: windows, activeProcess: app.processIdentifier, screens: screens)
+        let mouseIsDown = NSEvent.pressedMouseButtons & 1 == 1
         let decision = machine.update(.init(
-            time: ProcessInfo.processInfo.systemUptime,
-            target: WindowPicker.target(in: windows, activeProcess: app.processIdentifier, screens: screens),
-            mouseIsDown: NSEvent.pressedMouseButtons & 1 == 1))
+            time: ProcessInfo.processInfo.systemUptime, target: target, mouseIsDown: mouseIsDown))
 
         if let target = decision.frame {
             panel.hidesFromScreenshots = model.hidesFromScreenshots
             panel.show(pack, around: target, scale: model.scale, dark: NSApp.effectiveAppearance.isDark,
                        windows: windows, fades: decision.fades)
+            report("on window \(target.id)")
         } else {
             panel.hide(fades: decision.fades)
+            report(target == nil ? "hidden: no window to frame" : "hidden: dragging, mouse is \(mouseIsDown ? "down" : "up")")
         }
         setPace(decision.needsFastChecks ? .fast : .resting)
         let nowWatched = windows.filter { $0.processID == app.processIdentifier && $0.layer == 0 }.map(\.id)
         if nowWatched == watched, pace == .resting { lastGlance = before }
         watched = nowWatched
+    }
+
+    private func report(_ reason: String) {
+        guard reason != lastReason else { return }
+        lastReason = reason
+        log.notice("\(reason, privacy: .public)")
     }
 
     private func showCurrentApp() {
