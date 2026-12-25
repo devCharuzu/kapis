@@ -11,12 +11,39 @@
 
 kapis needs macOS 14 or later, and runs on both Intel and Apple silicon Macs.
 
-1. Download the disk image from [Releases](https://github.com/devCharuzu/kapis/releases).
-2. Drag kapis to Applications, and open it.
-   If macOS says it cannot check the app, open System Settings, then Privacy & Security, and choose **Open Anyway**. This happens once, for builds that are not notarised by Apple.
-3. Look for the four-pane window in your menu bar.
+### 1. Download kapis
 
-kapis has no Dock icon. If you cannot see it in the menu bar, open the app again to show its settings.
+1. Download **Kapis-0.1.0.dmg** from the [latest release](https://github.com/devCharuzu/kapis/releases/latest). Skip the two "Source code" files, which are for developers.
+2. Open the file, and drag **Kapis** onto **Applications**.
+3. Open **Kapis** from your Applications folder.
+
+### 2. Allow it in Privacy & Security
+
+macOS blocks kapis the first time, and says that Apple could not verify it. This is expected: Apple only checks apps from paid developer accounts, and kapis does not have one yet.
+
+1. In the message, click **Done**. Do not click **Move to Trash**, because that deletes kapis.
+2. Open the Apple menu, at the top left of your screen, and choose **System Settings**.
+3. Click **Privacy & Security** in the sidebar, and scroll down to **Security**.
+4. Next to the message that Kapis was blocked, click **Open Anyway**.
+5. Click **Open Anyway** again, then enter your Mac password or use Touch ID.
+
+You do this once for each version you install.
+
+### 3. Find it in the menu bar
+
+Click the four-pane window at the top right of your screen, and pick a frame. kapis has no Dock icon.
+
+### If something looks different
+
+| What you see | What to do |
+| --- | --- |
+| There is no **Open Anyway** button. | Open Kapis again, click **Done**, and go straight back to Privacy & Security. The button only stays for about an hour after you try to open the app. |
+| You have macOS 14, and the messages use other words. | The steps are the same. There is also a shortcut: hold Control, click Kapis in Applications, choose **Open**, then **Open** again. |
+| macOS says that Kapis is damaged. | Delete it, and download it again from the [latest release](https://github.com/devCharuzu/kapis/releases/latest). |
+| Your Mac belongs to a company or school. | It may not allow apps like this. Ask the person who looks after it. |
+| You cannot see kapis in the menu bar. | Open Kapis from Applications again, to show its settings. |
+
+**To update**, choose **Quit kapis** from the ••• button in its menu, then follow the same steps with the new version. **To remove it**, quit kapis and drag it from Applications to the Trash.
 
 ## What it does
 
