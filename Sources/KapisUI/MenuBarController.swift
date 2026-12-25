@@ -5,18 +5,31 @@ import SwiftUI
 /// The menu bar item, and the menu that opens from it.
 @MainActor
 final class MenuBarController: NSObject, NSPopoverDelegate {
+    private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private var subscription: AnyCancellable?
     private var clickMonitor: Any?
-    /// Using the menu makes kapis the active app. This is the one to go back to.
-    private var previousApp: NSRunningApplication?
+    /// Whether closing the menu should return to the user's app. Not when they clicked somewhere else themselves.
+    private var goesBack = true
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
+        self.model = model
         super.init()
         popover.behavior = .transient
         popover.delegate = self
-        let menu = MenuView(model: model, close: { [weak self] in self?.close(goingBack: false) }, openSettings: openSettings)
+        let menu = MenuView(
+            model: model,
+            addFrame: { [weak self] in
+                self?.close(goingBack: false)
+                model.addFrame()
+                // Shows the new frame, or what was wrong with it.
+                self?.showMenu()
+            },
+            openSettings: { [weak self] in
+                self?.close(goingBack: false)
+                openSettings()
+            })
         let host = NSHostingController(rootView: menu)
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
@@ -34,19 +47,18 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     private func close(goingBack: Bool) {
-        if !goingBack { previousApp = nil }
+        goesBack = goingBack
         popover.performClose(nil)
     }
 
     func showMenu() {
-        guard let button = item.button else { return }
-        previousApp = NSWorkspace.shared.frontmostApplication
+        guard !popover.isShown, let button = item.button else { return }
+        goesBack = true
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         // Take the keyboard without becoming the active app, so the user's window keeps its frame.
         popover.contentViewController?.view.window?.makeKey()
         // "Transient" misses clicks in other apps unless we are active, so watch for them.
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            // The click already chose where to go next.
             MainActor.assumeIsolated { self?.close(goingBack: false) }
         }
     }
@@ -54,10 +66,6 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         clickMonitor.map(NSEvent.removeMonitor)
         clickMonitor = nil
-        if NSApp.isActive, let previousApp, previousApp != .current {
-            NSApp.yieldActivation(to: previousApp)
-            previousApp.activate()
-        }
-        previousApp = nil
+        if goesBack { model.goBack() }
     }
 }

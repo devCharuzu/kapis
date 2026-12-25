@@ -110,9 +110,10 @@ public struct FrameLibrary: Sendable {
     }
 
     /// Removes a frame the user added. Built-in frames stay.
-    public mutating func remove(_ id: String) throws {
+    /// - Parameter discard: what to do with the folder, such as moving it to the Trash.
+    public mutating func remove(_ id: String, discard: (URL) throws -> Void) throws {
         guard !isBuiltIn(id), let pack = frames.first(where: { $0.id == id }) else { return }
-        try FileManager.default.removeItem(at: pack.directory)
+        try discard(pack.directory)
         reload()
     }
 

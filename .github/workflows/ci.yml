@@ -28,16 +28,9 @@ jobs:
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
-      - run: swift build --build-tests
-      - name: Test
+      - run: swift test
         env:
           KAPIS_SNAPSHOTS: ${{ github.workspace }}/snapshots
-        run: |
-          # If the tests stop responding, show where before giving up.
-          (sleep 240; echo "== still running after 4 minutes"; ls snapshots; sample xctest 2 -mayDie | head -150; pkill xctest) &
-          watch=$!
-          swift test --skip-build
-          kill $watch
       - name: Small previews (temporary)
         if: always()
         run: |
@@ -78,12 +71,18 @@ jobs:
       matrix:
         # xcode-27 is the label for macOS 27. GitHub no longer hosts macOS 14.
         os: [macos-15-intel, macos-26-intel, macos-26, xcode-27]
-        part: [frames, "menu windows mouse spaces", "apps cost"]
+        part: [frames, "windows mouse spaces menu", "apps cost"]
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: app
       - run: tar -xzf kapis-ci.tgz
+      - name: Let the machine's own apps open without a first-launch question
+        if: contains(matrix.part, 'apps')
+        run: |
+          for app in "Google Chrome" Firefox "Microsoft Edge" Xcode; do
+            [ -d "/Applications/$app.app" ] && sudo xattr -r -d com.apple.quarantine "/Applications/$app.app" || true
+          done
       - name: Drive real windows
         run: |
           failed=0

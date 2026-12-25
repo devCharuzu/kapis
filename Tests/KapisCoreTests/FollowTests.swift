@@ -159,6 +159,24 @@ final class FrameRulesTests: XCTestCase {
         XCTAssertNil(rules.frameID(for: "mat", available: all))
     }
 
+    func testChoosingChangesTheFrameYouAreLookingAt() {
+        var rules = FrameRules(isOn: false, defaultFrame: "banig", apps: ["quiet": .noFrame])
+        rules.choose("bloom", for: "other")
+        XCTAssertTrue(rules.isOn, "picking a frame shows it")
+        XCTAssertEqual(rules.defaultFrame, "bloom")
+        rules.choose("banig", for: "quiet")
+        XCTAssertEqual(rules.apps, ["quiet": .frame("banig")])
+        XCTAssertEqual(rules.defaultFrame, "bloom", "other apps keep the usual frame")
+        rules.choose("banig", for: nil)
+        XCTAssertEqual(rules.defaultFrame, "banig")
+    }
+
+    func testRemovingAFrameLeavesNoEmptyChoices() {
+        var rules = FrameRules(defaultFrame: "gone", apps: ["a": .frame("gone"), "b": .noFrame, "c": .frame("bloom")])
+        rules.dropMissing(available: all)
+        XCTAssertEqual(rules, FrameRules(defaultFrame: "banig", apps: ["b": .noFrame, "c": .frame("bloom")]))
+    }
+
     func testChoicesSurviveSaving() {
         for choice in [FrameRules.Choice.noFrame, .frame("banig"), .frame("none")] {
             XCTAssertEqual(FrameRules.Choice(saved: choice.saved), choice)

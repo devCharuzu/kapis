@@ -29,6 +29,8 @@ final class FramePanel: NSPanel {
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
+        // Hiding kapis hides its menu and settings, not the frame.
+        canHide = false
         animationBehavior = .none
         level = .normal
         // Transient windows are put away by Mission Control. The rest keeps us out of full screen and ⌘`.

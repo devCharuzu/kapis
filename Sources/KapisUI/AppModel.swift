@@ -1,6 +1,7 @@
 import AppKit
 import KapisCore
 import ServiceManagement
+import SwiftUI
 
 /// Everything the user can choose, saved as it changes.
 @MainActor
@@ -28,7 +29,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var library: FrameLibrary
     /// The app whose window has the frame now.
     @Published var currentApp: App?
-    @Published var message: String?
+    @Published var message: String? {
+        didSet {
+            // VoiceOver users would not notice text appearing.
+            if let message { AccessibilityNotification.Announcement(message).post() }
+        }
+    }
+    /// The last active app that is not kapis. Using kapis takes the keyboard, so this is where to return it.
+    var lastApp: NSRunningApplication?
 
     let isFirstLaunch: Bool
     private let defaults: UserDefaults
@@ -46,6 +54,7 @@ final class AppModel: ObservableObject {
         library = FrameLibrary(
             builtInFolder: builtInFolder ?? Bundle.main.resourceURL!.appendingPathComponent("Frames"),
             userFolder: userFolder ?? URL.applicationSupportDirectory.appendingPathComponent("Kapis/Frames"))
+        rules.dropMissing(available: library.frames.map(\.id))
         save()
     }
 
@@ -54,6 +63,19 @@ final class AppModel: ObservableObject {
     func frame(for bundleID: String?) -> FramePack? {
         let id = rules.frameID(for: bundleID, available: library.frames.map(\.id))
         return library.frames.first { $0.id == id }
+    }
+
+    /// The frame on the window in front. Nil when frames are off, or this app has none.
+    var frameInUse: String? { frame(for: currentApp?.bundleID)?.id }
+
+    func choose(_ id: String) { rules.choose(id, for: currentApp?.bundleID) }
+
+    /// Makes the user's own app active again, unless a kapis window is still open.
+    func goBack(closing window: NSWindow? = nil) {
+        guard NSApp.isActive, let lastApp, !lastApp.isTerminated,
+              !NSApp.windows.contains(where: { $0 != window && $0.isVisible && $0.canBecomeMain }) else { return }
+        NSApp.yieldActivation(to: lastApp)
+        lastApp.activate()
     }
 
     private func save() {
@@ -81,7 +103,7 @@ final class AppModel: ObservableObject {
         do {
             let pack = try library.add(folder)
             PictureStore.shared.forget()
-            rules.defaultFrame = pack.id
+            choose(pack.id)
             message = nil
         } catch {
             message = "“\(folder.lastPathComponent)” was not added. \(error.localizedDescription)"
@@ -90,7 +112,8 @@ final class AppModel: ObservableObject {
 
     func removeFrame(_ id: String) {
         do {
-            try library.remove(id)
+            try library.remove(id) { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+            rules.dropMissing(available: library.frames.map(\.id))
             PictureStore.shared.forget()
         } catch {
             message = "The frame was not removed. \(error.localizedDescription)"
@@ -108,6 +131,11 @@ final class AppModel: ObservableObject {
                 message = nil
             } catch {
                 message = "Open at login could not be changed. Move kapis to the Applications folder, then try again."
+            }
+            // The user once said no in System Settings. Only they can change that, and only there.
+            if newValue, SMAppService.mainApp.status == .requiresApproval {
+                message = "Allow kapis under Login Items in System Settings."
+                SMAppService.openSystemSettingsLoginItems()
             }
         }
     }

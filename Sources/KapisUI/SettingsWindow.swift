@@ -4,16 +4,19 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-final class SettingsWindow {
+final class SettingsWindow: NSObject, NSWindowDelegate {
     private let model: AppModel
     private var window: NSWindow?
 
     init(model: AppModel) { self.model = model }
 
+    func windowWillClose(_ notification: Notification) { model.goBack(closing: window) }
+
     func show() {
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = "Settings"
+            window.title = "kapis Settings"
+            window.delegate = self
             window.styleMask = [.titled, .closable, .resizable]
             window.setContentSize(NSSize(width: 440, height: 560))
             window.isReleasedWhenClosed = false
@@ -44,21 +47,28 @@ struct SettingsView: View {
                     .help("Also hides the frame when you share your screen. Some recording apps show it anyway.")
                 Toggle("Open at login", isOn: $model.opensAtLogin)
             }
-            Section("Apps") {
+            Section("Frames for single apps") {
                 ForEach(apps, id: \.bundleID) { app in
-                    LabeledContent { AppFramePicker(model: model, app: app) } label: { AppLabel(app: app) }
+                    LabeledContent(app.name) {
+                        AppFramePicker(model: model, app: app, offersUsual: false)
+                        Button { model.rules.apps[app.bundleID] = nil } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remove \(app.name)")
+                    }
                 }
                 Button("Add an App…", action: addApp)
             }
             Section("Your frames") {
                 ForEach(model.library.frames.filter { !model.library.isBuiltIn($0.id) }) { pack in
                     LabeledContent(pack.name) {
-                        Button("Remove", role: .destructive) { model.removeFrame(pack.id) }
+                        Button("Move to Trash") { model.removeFrame(pack.id) }
+                            .accessibilityLabel("Move \(pack.name) to Trash")
                     }
                 }
                 ForEach(model.library.problems) { problem in
                     LabeledContent {
                         Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([problem.folder]) }
+                            .accessibilityLabel("Show \(problem.folder.lastPathComponent) in Finder")
                     } label: {
                         Text(problem.folder.lastPathComponent)
                         Text(problem.message)

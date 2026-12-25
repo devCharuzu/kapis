@@ -27,6 +27,26 @@ public struct FrameRules: Equatable, Sendable {
         self.apps = apps
     }
 
+    /// Uses a frame from now on. An app with its own choice keeps having its own; every other app shares the usual one.
+    /// So the frame that changes is always the one the user is looking at.
+    public mutating func choose(_ id: String, for bundleID: String?) {
+        isOn = true
+        if let bundleID, apps[bundleID] != nil {
+            apps[bundleID] = .frame(id)
+        } else {
+            defaultFrame = id
+        }
+    }
+
+    /// Forgets frames that no longer exist, so that no menu shows an empty choice.
+    public mutating func dropMissing(available: [String]) {
+        if !available.contains(defaultFrame), let first = available.first { defaultFrame = first }
+        apps = apps.filter { _, choice in
+            guard case .frame(let id) = choice else { return true }
+            return available.contains(id)
+        }
+    }
+
     /// The frame for an app, or nil for none. A chosen frame that was removed falls back to the default,
     /// then to the first one available, so a deleted pack never leaves the app looking broken.
     public func frameID(for bundleID: String?, available: [String]) -> String? {

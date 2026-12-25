@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Two copies would draw two frames.
             return NSApp.terminate(nil)
         }
+        NSApp.mainMenu = mainMenu()
         frames = FrameController(model: model)
         menuBar = MenuBarController(model: model) { [weak self] in self?.settings.show() }
         if model.isFirstLaunch {
@@ -36,6 +37,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.menuBar?.showMenu() }
         }
     }
+
+    /// Never seen, as kapis has no Dock icon, but it makes the usual shortcuts work in Settings and when choosing a folder.
+    private func mainMenu() -> NSMenu {
+        func submenu(_ items: [(String, Selector, String)]) -> NSMenuItem {
+            let menu = NSMenu()
+            for (title, action, key) in items { menu.addItem(withTitle: title, action: action, keyEquivalent: key) }
+            let item = NSMenuItem()
+            item.submenu = menu
+            return item
+        }
+        let menu = NSMenu()
+        menu.addItem(submenu([
+            ("Settings…", #selector(openSettings), ","),
+            ("Close", #selector(NSWindow.performClose(_:)), "w"),
+            ("Quit kapis", #selector(NSApplication.terminate(_:)), "q"),
+        ]))
+        menu.addItem(submenu([
+            ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
+            ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ]))
+        return menu
+    }
+
+    @objc private func openSettings() { settings.show() }
 
     /// Opening the app again is the way back in when the menu bar has no room for our item.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {

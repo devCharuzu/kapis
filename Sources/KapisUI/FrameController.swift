@@ -26,7 +26,6 @@ final class FrameController {
 
     init(model: AppModel) {
         self.model = model
-        activeApp = NSWorkspace.shared.frontmostApplication
         watchSystem()
         update()
     }
@@ -84,6 +83,7 @@ final class FrameController {
         if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
             // While our own menu or settings are in front, the frame stays where it was.
             activeApp = front
+            model.lastApp = front
         }
         showCurrentApp()
 

@@ -350,6 +350,19 @@ final class Checks {
         clickMenu(column: 0, row: 0)
         expect("picking a frame turns them on again") { self.isFramed(by: "mercury") }
 
+        // A choice for this app alone, at the bottom right: open the list, go down one to "No frame", and take it.
+        click(CGPoint(x: open.maxX - 50, y: open.maxY - 16 - Self.appLine / 2))
+        pause(0.8)
+        shoot("menu-app-choices")
+        press(125)
+        pause(0.2)
+        press(36)
+        expect("this app can have no frame") { self.panel() == nil }
+        pause(0.3)
+        shoot("menu-app-none")
+        clickMenu(column: 1, row: 0)
+        expect("picking a frame now changes this app only") { self.isFramed(by: "glass") }
+
         press(53) // Escape
         expect("Escape closes the menu") { self.menu() == nil }
         expect("the app you were using is active again") {
@@ -368,7 +381,8 @@ final class Checks {
         pause(0.5)
         click(place)
         expect("it opens again") { self.menu() != nil }
-        click(CGPoint(x: 20, y: NSScreen.main!.frame.height - 160))
+        // Not on the desktop: macOS answers that by moving every window away.
+        if let window = target()?.bounds { click(CGPoint(x: window.minX + 60, y: window.maxY - 40)) }
         expect("a click elsewhere closes the menu") { self.menu() == nil }
     }
 
@@ -381,17 +395,19 @@ final class Checks {
     private func menuContent() -> CGRect? {
         menu().map { menu in
             let border = (menu.bounds.width - 420) / 2
-            // The test window has no app name, so there is no line for it at the bottom.
-            let height: CGFloat = 16 + 28 + 16 + 28 + 12 + 234 + 16
+            let height: CGFloat = 16 + 28 + 16 + 28 + 12 + 234 + 16 + Self.appLine + 16
             return CGRect(x: menu.bounds.minX + border, y: menu.bounds.maxY - border - height, width: 420, height: height)
         }
     }
+
+    /// About how tall the line for the current app is. The panes are large, so a few points either way do no harm.
+    private static let appLine: CGFloat = 22
 
     private func clickMenu(column: Int, row: Int) {
         guard let menu = menuContent() else { return }
         let width = (420.0 - 32 - 20) / 3
         click(CGPoint(x: menu.minX + 16 + width / 2 + CGFloat(column) * (width + 10),
-                      y: menu.maxY - 16 - 234 + 56 + CGFloat(row) * 122))
+                      y: menu.maxY - 16 - Self.appLine - 16 - 234 + 56 + CGFloat(row) * 122))
     }
 
     private func clickMenu(tab name: String) {
@@ -401,7 +417,7 @@ final class Checks {
         for category in library.categories {
             let width = (category.name as NSString).size(withAttributes: [.font: font]).width + 24
             if category.name == name {
-                return click(CGPoint(x: x + width / 2, y: menu.maxY - 16 - 234 - 12 - 14))
+                return click(CGPoint(x: x + width / 2, y: menu.maxY - 16 - Self.appLine - 16 - 234 - 12 - 14))
             }
             x += width + 4
         }
@@ -528,7 +544,7 @@ final class Checks {
 
     private func startTestWindow() {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        process.executableURL = makeTestApp()
         process.arguments = ["window"]
         process.standardInput = testInput
         let results = Pipe()
@@ -544,6 +560,20 @@ final class Checks {
             NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier
         }
     }
+
+    /// Copies this tool into an app of its own, so that the test window has a name and an identity, as real apps do.
+    private func makeTestApp() -> URL {
+        let contents = output.appendingPathComponent("Test Window.app/Contents")
+        let program = contents.appendingPathComponent("MacOS/TestWindow")
+        let info: [String: Any] = ["CFBundleIdentifier": Self.testApp, "CFBundleName": "Test Window",
+                                   "CFBundleExecutable": "TestWindow", "CFBundlePackageType": "APPL"]
+        try? FileManager.default.removeItem(at: contents)
+        try! FileManager.default.createDirectory(at: program.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! FileManager.default.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[0]), to: program)
+        (info as NSDictionary).write(to: contents.appendingPathComponent("Info.plist"), atomically: true)
+        return program
+    }
+    private static let testApp = "io.github.devcharuzu.kapis.test-window"
 
     private func tell(_ command: String) { testInput.fileHandleForWriting.write(Data((command + "\n").utf8)) }
 

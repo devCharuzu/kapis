@@ -182,9 +182,9 @@ final class FrameLibraryTests: XCTestCase {
         try library.add(library.userFolder.appendingPathComponent("test"))
         XCTAssertEqual(library.frames.filter { $0.id == "test" }.count, 1)
 
-        try library.remove("test")
+        try library.remove("test", discard: FileManager.default.removeItem)
         XCTAssertFalse(library.frames.contains { $0.id == "test" })
-        try library.remove("banig")
+        try library.remove("banig") { _ in XCTFail("built-in frames cannot be removed") }
         XCTAssertTrue(library.frames.contains { $0.id == "banig" })
     }
 

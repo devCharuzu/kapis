@@ -91,13 +91,13 @@ final class DrawingTests: XCTestCase {
             for category in model.library.categories {
                 // Opens on the category of the frame in use, so this visits every tab.
                 model.rules.defaultFrame = category.frames[1].id
-                let menu = try picture(MenuView(model: model, close: {}, openSettings: {}), appearance)
+                let menu = try picture(MenuView(model: model, addFrame: {}, openSettings: {}), appearance)
                 XCTAssertEqual(menu.size.width, MenuView.width)
                 XCTAssertLessThan(menu.size.height, 460, "short enough for the smallest Mac screen")
                 try save(menu, "menu-\(category.name.lowercased())-\(name)")
             }
             model.rules.isOn = false
-            try save(picture(MenuView(model: model, close: {}, openSettings: {}), appearance), "menu-off-\(name)")
+            try save(picture(MenuView(model: model, addFrame: {}, openSettings: {}), appearance), "menu-off-\(name)")
             model.rules.isOn = true
             try save(picture(SettingsView(model: model).frame(width: 440, height: 620), appearance), "settings-\(name)")
         }
@@ -108,7 +108,7 @@ final class DrawingTests: XCTestCase {
         let model = model()
         model.addFrame(from: Self.framesFolder.deletingLastPathComponent())
         XCTAssertNotNil(model.message)
-        try save(picture(MenuView(model: model, close: {}, openSettings: {}), .aqua), "menu-message")
+        try save(picture(MenuView(model: model, addFrame: {}, openSettings: {}), .aqua), "menu-message")
     }
 
     /// Opening every tab must not keep full-size pictures of every frame.
@@ -163,6 +163,18 @@ final class DrawingTests: XCTestCase {
         XCTAssertNotEqual(WindowList.glance(at: [id]).order, moved.order)
         another.close()
         window.close()
+    }
+
+    func testTheLitPaneIsTheFrameOnTheWindowInFront() {
+        let model = model()
+        model.currentApp = .init(bundleID: "quiet", name: "Quiet")
+        XCTAssertEqual(model.frameInUse, "banig")
+        model.rules.apps["quiet"] = .noFrame
+        XCTAssertNil(model.frameInUse)
+        model.choose("neon")
+        XCTAssertEqual(model.frameInUse, "neon")
+        model.currentApp = .init(bundleID: "other", name: "Other")
+        XCTAssertEqual(model.frameInUse, "banig")
     }
 
     func testChoicesAreSaved() {
