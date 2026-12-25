@@ -28,9 +28,16 @@ jobs:
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
+      - run: swift build --build-tests
+      - name: Test
         env:
           KAPIS_SNAPSHOTS: ${{ github.workspace }}/snapshots
+        run: |
+          # If the tests stop responding, show where before giving up.
+          (sleep 240; echo "== still running after 4 minutes"; ls snapshots; sample xctest 2 -mayDie | head -150; pkill xctest) &
+          watch=$!
+          swift test --skip-build
+          kill $watch
       - name: Small previews (temporary)
         if: always()
         run: |
