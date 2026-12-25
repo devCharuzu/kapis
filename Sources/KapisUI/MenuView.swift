@@ -64,7 +64,7 @@ struct FrameGrid: View {
     @ObservedObject var model: AppModel
     @Environment(\.colorScheme) private var colorScheme
 
-    private static let preview = CGSize(width: 134, height: 88)
+    private static let preview = CGSize(width: 122, height: 82)
 
     var body: some View {
         ScrollViewReader { scroll in
