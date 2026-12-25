@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let bundleID = Bundle.main.bundleIdentifier
         // macOS can list a copy for a moment after it has quit, so ask whether its process still exists.
         if let bundleID, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-            .contains(where: { $0 != .current && kill($0.processIdentifier, 0) == 0 }) {
+            .map(\.processIdentifier).contains(where: { $0 > 0 && $0 != getpid() && kill($0, 0) == 0 }) {
             // Two copies would draw two frames.
             return NSApp.terminate(nil)
         }
@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar = MenuBarController(model: model) { [weak self] in self?.settings.show() }
         if model.isFirstLaunch {
             // Point out where the app lives, as it has no Dock icon.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.menuBar?.showMenu() }
+            menuBar?.showMenuWhenReady()
         }
     }
 

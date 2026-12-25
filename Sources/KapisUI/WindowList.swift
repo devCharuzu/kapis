@@ -42,8 +42,10 @@ enum WindowList {
                       areVisible: places.map { $0.alpha > WindowPicker.minimumAlpha })
     }
 
-    static var dockProcess: Int32? {
-        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+    /// The program's own name, which is the same in every language.
+    static func processName(_ id: Int32) -> String? {
+        var name = [CChar](repeating: 0, count: 256)
+        return proc_name(id, &name, UInt32(name.count)) > 0 ? String(cString: name) : nil
     }
 
     /// Displays in the window list's coordinates: y goes down from the top of the main screen.

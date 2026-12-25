@@ -54,6 +54,7 @@ final class FramePanel: NSPanel {
 
     /// Whether the frame is meant to be on screen now.
     private(set) var isShowing = false
+    private var openedAt = -Double.infinity
 
     /// Draw again next time, even if nothing seems to have changed.
     func forgetLayout() { look = nil }
@@ -83,9 +84,14 @@ final class FramePanel: NSPanel {
         }
         CATransaction.commit()
 
-        if !isVisible || !isOnActiveSpace {
+        let now = ProcessInfo.processInfo.systemUptime
+        // After full screen, AppKit can believe the panel is on screen when it stayed behind on the Space that closed.
+        // Opening it takes a moment to show in the list, so do not judge too early.
+        let isLost = isVisible && now - openedAt > 0.4 && !windows.contains { Int($0.id) == windowNumber }
+        if !isVisible || !isOnActiveSpace || isLost {
             if isVisible { orderOut(nil) }
             order(.above, relativeTo: Int(target.id))
+            openedAt = now
         } else if !WindowPicker.isInPlace(frame: UInt32(windowNumber), over: target, in: windows) {
             order(.above, relativeTo: Int(target.id))
         }

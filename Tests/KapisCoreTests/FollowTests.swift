@@ -46,16 +46,21 @@ final class WindowPickerTests: XCTestCase {
     }
 
     func testMissionControlIsRecognised() {
-        // As listed by macOS 15.8.
-        let dock = window(1, 0, 0, 1440, 900, pid: 7, layer: 20)
-        let overview = window(2, 0, 0, 1440, 900, pid: 7, layer: 18)
+        let names: [Int32: String] = [7: "Dock", 8: "WindowManager", 9: "Drawing App"]
         func isOpen(_ windows: [WindowInfo]) -> Bool {
-            WindowPicker.isMissionControlOpen(in: windows, dockProcess: 7, screens: [screen])
+            WindowPicker.isMissionControlOpen(in: windows, screens: [screen]) { names[$0] }
         }
-        XCTAssertFalse(isOpen([dock]))
-        XCTAssertTrue(isOpen([overview, dock]))
-        XCTAssertFalse(isOpen([window(3, 0, 0, 1440, 900, pid: 9, layer: 18), dock]), "another app's window")
-        XCTAssertFalse(isOpen([window(4, 0, 0, 200, 90, pid: 7, layer: 18), dock]), "too small")
+        func cover(_ pid: Int32, _ layer: Int, width: CGFloat = 1440) -> WindowInfo {
+            window(1, 0, 0, width, 900, pid: pid, layer: layer)
+        }
+        // As listed by macOS 15.8 and 26.7, then by 27.0.
+        XCTAssertFalse(isOpen([cover(7, 20)]))
+        XCTAssertTrue(isOpen([cover(7, 18), cover(7, 20)]))
+        XCTAssertFalse(isOpen([cover(7, 20), cover(8, -2_147_483_624)]))
+        XCTAssertTrue(isOpen([cover(8, 19), cover(7, 20), cover(8, -2_147_483_624)]))
+
+        XCTAssertFalse(isOpen([cover(9, 19)]), "another app's overlay")
+        XCTAssertFalse(isOpen([cover(8, 19, width: 200)]), "too small")
     }
 
     func testAFrameMayHaveOnlySheetsBetweenItAndItsWindow() {

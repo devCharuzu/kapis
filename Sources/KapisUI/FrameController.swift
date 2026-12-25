@@ -112,7 +112,7 @@ final class FrameController {
         let before = pace == .fast ? nil : WindowList.glance(at: watched)
         let windows = WindowList.read()
         let screens = WindowList.screens
-        if WindowPicker.isMissionControlOpen(in: windows, dockProcess: WindowList.dockProcess, screens: screens) {
+        if WindowPicker.isMissionControlOpen(in: windows, screens: screens, processName: WindowList.processName) {
             panel.hide(fades: false)
             return setPace(.resting)
         }

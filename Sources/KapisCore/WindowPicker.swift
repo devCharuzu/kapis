@@ -54,14 +54,20 @@ public enum WindowPicker {
         return TargetWindow(id: chosen.id, bounds: chosen.bounds)
     }
 
-    /// While Mission Control is open, the Dock covers each screen with an extra window on this layer.
-    static let missionControlLayer = 18
+    /// While Mission Control is open, a system process covers each screen with an extra window on one of these layers.
+    /// Up to macOS 26 it is the Dock, on layer 18. On macOS 27 it is WindowManager, on layer 19.
+    static let missionControlLayers = 18...19
+    public static let missionControlProcesses: Set<String> = ["Dock", "WindowManager"]
 
     /// Windows shrink and move about in Mission Control, so no frame could stay with them.
-    public static func isMissionControlOpen(in windows: [WindowInfo], dockProcess: @autoclosure () -> Int32?, screens: [CGRect]) -> Bool {
+    /// - Parameter processName: looks up a process. Called only when a window looks right, as it takes a moment.
+    public static func isMissionControlOpen(
+        in windows: [WindowInfo], screens: [CGRect], processName: (Int32) -> String?
+    ) -> Bool {
         windows.contains { window in
-            window.layer == missionControlLayer && window.processID == dockProcess()
+            missionControlLayers.contains(window.layer)
                 && screens.contains { window.bounds.insetBy(dx: -1, dy: -1).contains($0) }
+                && processName(window.processID).map(missionControlProcesses.contains) == true
         }
     }
 

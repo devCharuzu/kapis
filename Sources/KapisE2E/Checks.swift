@@ -289,8 +289,14 @@ final class Checks {
         pause(1)
         let before = describeSystemWindows()
         run("/usr/bin/open", "-a", "Mission Control")
-        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
-        guard wait(6, { self.shown().contains { $0.pid == dock && $0.layer == 18 } }) else {
+        // The same signs that kapis looks for, on the window list's own names.
+        func isOpen() -> Bool {
+            shown().contains {
+                (18...19).contains($0.layer) && WindowPicker.missionControlProcesses.contains($0.owner)
+                    && $0.bounds.width >= NSScreen.main!.frame.width
+            }
+        }
+        guard wait(6, isOpen) else {
             shoot("mission-control-missing")
             tell("closesecond")
             return note("Mission Control did not open here")
@@ -303,7 +309,8 @@ final class Checks {
         note("system windows, normally: \(before)")
         note("system windows, Mission Control: \(during)")
         run("/usr/bin/open", "-a", "Mission Control")
-        pause(1.5)
+        expect("Mission Control closes") { !isOpen() }
+        pause(1)
         tell("closesecond")
         tell("activate")
         expect("the frame is right after Mission Control") { self.isFramed() }
@@ -502,7 +509,15 @@ final class Checks {
                 .max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
         }
         guard let window = window ?? largest(testWindow) else { return "no window" }
-        guard let panel = largest(kapis) else { return "no frame" }
+        guard let panel = largest(kapis) else {
+            // It may exist without being on screen, such as on another Space.
+            let hidden = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[CFString: Any]] ?? [])
+                .filter { ($0[kCGWindowOwnerPID] as? NSNumber)?.int32Value == kapis?.processIdentifier }
+                .map { "\($0[kCGWindowNumber] ?? "?") layer \($0[kCGWindowLayer] ?? "?") \(($0[kCGWindowBounds] as? [String: Any])?["Width"] ?? "?") wide" }
+            let state = kapis?.isRunning == true ? "running" : "not running"
+            let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+            return "no frame (kapis is \(state), \(front) is in front, its windows: \(hidden.joined(separator: ", ")))"
+        }
         guard let pack = library.frames.first(where: { $0.id == id ?? currentFrame }) else { return "no pack" }
         let layout = FrameLayout(pack: pack, dark: false, windowSize: window.bounds.size, cornerRadius: 20,
                                  scale: scale, pixelsPerPoint: NSScreen.main!.backingScaleFactor)

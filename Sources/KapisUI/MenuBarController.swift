@@ -12,7 +12,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private var clickMonitor: Any?
     /// Whether closing the menu should return to the user's app. Not when they clicked somewhere else themselves.
     private var goesBack = true
-    private var closedAt = 0.0
+    /// When a press of the mouse closed the menu.
+    private var pressedShutAt = -Double.infinity
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
@@ -38,16 +39,16 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggleMenu)
         item.button?.toolTip = "kapis"
-        // Act on the press, as menus do.
-        item.button?.sendAction(on: .leftMouseDown)
         subscription = model.$rules.map(\.isOn).removeDuplicates().sink { [item] isOn in
             item.button?.image = Brand.menuBarIcon(isOn: isOn)
         }
     }
 
     @objc private func toggleMenu() {
-        // The press may have closed the menu already, just by landing outside it. Then it must not open it again.
-        if popover.isShown || ProcessInfo.processInfo.systemUptime - closedAt < 0.3 {
+        // This runs when the button is let go. Pressing it may have closed the menu already, just by landing
+        // outside it, and then letting go must not open it again.
+        if popover.isShown || ProcessInfo.processInfo.systemUptime - pressedShutAt < 0.6 {
+            pressedShutAt = -.infinity
             close(goingBack: true)
         } else {
             showMenu()
@@ -57,6 +58,28 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private func close(goingBack: Bool) {
         goesBack = goingBack
         popover.performClose(nil)
+    }
+
+    /// Opens the menu without a click. Right after launch, macOS may still be making room for the item in the
+    /// menu bar, and a menu opened too early never appears. So wait for a place, then make sure it can be seen.
+    func showMenuWhenReady(tries: Int = 30) {
+        if popover.isShown, popover.contentViewController?.view.window?.occlusionState.contains(.visible) == true { return }
+        guard tries > 0 else { return }
+        if popover.isShown {
+            goesBack = false
+            popover.close()
+        } else if isInMenuBar {
+            showMenu()
+        }
+        // A slow Mac needs a moment to draw it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (popover.isShown ? 1.5 : 0.4)) { [weak self] in
+            self?.showMenuWhenReady(tries: tries - 1)
+        }
+    }
+
+    private var isInMenuBar: Bool {
+        guard let window = item.button?.window, let screen = window.screen else { return false }
+        return window.isVisible && window.frame.width > 0 && window.frame.maxY > screen.frame.maxY - 60
     }
 
     func showMenu() {
@@ -71,7 +94,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         }
     }
 
-    func popoverWillClose(_ notification: Notification) { closedAt = ProcessInfo.processInfo.systemUptime }
+    func popoverWillClose(_ notification: Notification) {
+        if NSEvent.pressedMouseButtons & 1 == 1 { pressedShutAt = ProcessInfo.processInfo.systemUptime }
+    }
 
     func popoverDidClose(_ notification: Notification) {
         clickMonitor.map(NSEvent.removeMonitor)
