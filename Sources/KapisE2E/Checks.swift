@@ -4,7 +4,7 @@ import KapisCore
 @MainActor
 final class Checks {
     /// The parts share nothing, so CI runs them at the same time on separate machines.
-    enum Part: String { case frames, windows, apps, spaces }
+    enum Part: String { case frames, windows, mouse, apps, spaces }
 
     private struct Shown {
         let id: UInt32
@@ -52,8 +52,9 @@ final class Checks {
             checkCost()
         case .windows:
             checkSheetsAndSecondWindows()
-            checkMouse()
             checkLastWindow()
+        case .mouse:
+            checkMouse()
         case .apps:
             checkOtherApps()
             checkRules()
@@ -132,9 +133,9 @@ final class Checks {
 
     private func checkMouse() {
         guard CGPreflightPostEventAccess() else { return note("mouse checks skipped: this session may not post clicks") }
-        tell("activate")
         tell("place 300 260 640 420")
-        expect("a frame before the mouse checks") { self.isFramed() }
+        expect("a frame before the mouse checks") { self.target()?.bounds.size == CGSize(width: 640, height: 420) && self.isFramed() }
+        pause(0.5)
         guard let start = target()?.bounds else { return }
 
         // A click on the frame itself must reach whatever is under it, not kapis.
@@ -185,10 +186,16 @@ final class Checks {
             for step in 1...10 {
                 mouse(.leftMouseDragged, CGPoint(x: from.x + out.dx * CGFloat(step), y: from.y + out.dy * CGFloat(step)))
                 let began = Date()
-                while !isFramed(), Date().timeIntervalSince(began) < 0.5 { pause(0.004) }
+                var problem: String?
+                repeat {
+                    problem = misfit()
+                    if problem != nil { pause(0.004) }
+                } while problem != nil && Date().timeIntervalSince(began) < 0.5
+                if let problem { note("resizing from the \(name), step \(step): \(problem)") }
                 worst = max(worst, Date().timeIntervalSince(began))
             }
             mouse(.leftMouseUp, CGPoint(x: from.x + out.dx * 10, y: from.y + out.dy * 10))
+            pause(0.6) // so that the next press is not taken as a double click
             let resized = target()?.bounds.size != box.size
             if resized { note(String(format: "resizing from the %@: at most %.0f ms behind", name, worst * 1000)) }
             expect("resizing from the \(name) works with the frame on") { resized && self.isFramed() }
@@ -342,20 +349,34 @@ final class Checks {
 
     private var currentFrame = "postcard"
 
-    /// The panel is exactly where the layout says, and directly above its window.
     private func isFramed(_ window: Shown? = nil, by id: String? = nil, scale: CGFloat = 1) -> Bool {
-        guard let window = window ?? target(), let panel = panel(),
-              let pack = library.frames.first(where: { $0.id == id ?? currentFrame }) else { return false }
+        misfit(window, by: id, scale: scale) == nil
+    }
+
+    /// Nil when the panel is exactly where the layout says, and directly above its window. Otherwise, what is wrong.
+    private func misfit(_ window: Shown? = nil, by id: String? = nil, scale: CGFloat = 1) -> String? {
+        let all = shown()
+        func largest(_ process: Process?) -> Shown? {
+            all.filter { $0.pid == process?.processIdentifier && $0.layer == 0 && $0.bounds.width > 50 }
+                .max { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
+        }
+        guard let window = window ?? largest(testWindow) else { return "no window" }
+        guard let panel = largest(kapis) else { return "no frame" }
+        guard let pack = library.frames.first(where: { $0.id == id ?? currentFrame }) else { return "no pack" }
         let layout = FrameLayout(pack: pack, dark: false, windowSize: window.bounds.size, cornerRadius: 20,
                                  scale: scale, pixelsPerPoint: NSScreen.main!.backingScaleFactor)
         let wanted = CGRect(x: window.bounds.minX - layout.left, y: window.bounds.minY - layout.top,
                             width: layout.size.width, height: layout.size.height)
         guard abs(panel.bounds.minX - wanted.minX) <= 1, abs(panel.bounds.minY - wanted.minY) <= 1,
-              abs(panel.bounds.maxX - wanted.maxX) <= 1, abs(panel.bounds.maxY - wanted.maxY) <= 1 else { return false }
-        let order = shown().filter { $0.layer == 0 }
+              abs(panel.bounds.maxX - wanted.maxX) <= 1, abs(panel.bounds.maxY - wanted.maxY) <= 1 else {
+            return "frame at \(panel.bounds), wanted \(wanted)"
+        }
+        let order = all.filter { $0.layer == 0 }
         guard let ours = order.firstIndex(where: { $0.id == panel.id }),
-              let theirs = order.firstIndex(where: { $0.id == window.id }) else { return false }
-        return ours == theirs - 1
+              let theirs = order.firstIndex(where: { $0.id == window.id }), ours == theirs - 1 else {
+            return "order, front to back: " + order.map { "\($0.owner) \($0.id) \($0.bounds)" }.joined(separator: " > ")
+        }
+        return nil
     }
 
     private func describeSystemWindows() -> String {
@@ -373,7 +394,7 @@ final class Checks {
         if wait(seconds, check) {
             print(String(format: "PASS  %@ (%.0f ms)", name, Date().timeIntervalSince(began) * 1000))
         } else {
-            let detail = "panel \(panel()?.bounds ?? .zero), window \(target()?.bounds ?? .zero)"
+            let detail = misfit() ?? "the frame fits \(target()?.bounds ?? .zero)"
             print("FAIL  \(name): \(detail)")
             failures.append("\(name): \(detail)")
             shoot("fail-\(failures.count)")
