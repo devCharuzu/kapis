@@ -295,3 +295,33 @@ def cut(name, title, category, rgb, alpha, thickness, corner, tiles, lining=None
         data["overlays"].append({"image": file, "anchor": anchor, "x": x, "y": y})
     data["dark"] = None
     (pack / "frame.json").write_text(json.dumps(data, indent=2) + "\n")
+
+
+class Stack:
+    """Things laid on top of each other: each brings a colour, a height and how glossy it is."""
+
+    def __init__(self, size):
+        self.n = round(size * SS)
+        axis = (np.arange(self.n) + 0.5) / SS
+        self.x, self.y = np.meshgrid(axis, axis)
+        self.rgb = np.zeros((self.n, self.n, 3))
+        self.h, self.alpha, self.gloss, self.glow = (np.zeros((self.n, self.n)) for _ in range(4))
+
+    def box(self, x, y, r):
+        a = [min(max(int((v - r) * SS), 0), self.n) for v in (y, x)]
+        b = [min(max(int((v + r) * SS) + 2, 0), self.n) for v in (y, x)]
+        return np.s_[a[0]:b[0], a[1]:b[1]]
+
+    def put(self, where, cover, rgb, h, gloss=0.5, glow=0.0):
+        """`cover` runs from 0 to 1. `glow` is how far a colour shines by itself, whatever the light does."""
+        cover = np.clip(cover, 0, 1)
+        self.rgb[where] = mix(self.rgb[where], np.broadcast_to(rgb, self.rgb[where].shape), cover)
+        for layer, value in ((self.h, h), (self.gloss, gloss), (self.glow, glow)):
+            layer[where] += (value - layer[where]) * cover
+        self.alpha[where] = np.maximum(self.alpha[where], cover)
+
+    def shade(self, x, y, r, strength, soft, drop=(1.0, 1.6)):
+        """A soft round shadow on whatever is already there."""
+        s = self.box(x, y, r + soft * 3 + 3)
+        q = np.hypot(self.x[s] - x - drop[0], self.y[s] - y - drop[1])
+        self.rgb[s] *= (1 - strength * np.exp(-(np.clip(q - r, 0, None) / soft) ** 2))[..., None]

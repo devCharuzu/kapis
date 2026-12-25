@@ -43,7 +43,7 @@ Choose a **thickness** first. This is how far the frame reaches outside the wind
 | Setting | What it does |
 | --- | --- |
 | `id` | A short name for the computer: small letters, digits and dashes. It must be different from every other frame's. |
-| `category` | The heading it is listed under. Ours are Filipino, Modern, Classic and Playful, or make up your own. You can leave it out. |
+| `category` | The heading it is listed under. Ours are Filipino, Modern, Classic, Playful and Nature, or make up your own. You can leave it out. |
 | `style` | `smooth` for drawings and photos. `pixel` for pixel art, which is never stretched. |
 | `corners` | Always in this order: top left, top right, bottom right, bottom left. |
 | `edges` | One picture for each side, or a list to use in turn: `"top": ["leaf.png", "flower.png"]`. Lists run left to right, and top to bottom. |

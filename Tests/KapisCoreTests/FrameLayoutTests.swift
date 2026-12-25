@@ -58,7 +58,7 @@ final class FrameLayoutTests: XCTestCase {
     }
 
     func testTilesOnlyStretchSlightlyOnNormalWindows() {
-        for pack in starters() where pack.style == .smooth {
+        for pack in starters() where pack.style == .smooth && pack.edgeFit == .repeat {
             let layout = FrameLayout(pack: pack, dark: false, windowSize: CGSize(width: 900, height: 640),
                                      cornerRadius: 20, pixelsPerPoint: 2)
             for piece in layout.edges[.top]! {

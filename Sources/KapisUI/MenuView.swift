@@ -11,9 +11,10 @@ struct MenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
+            HStack(spacing: 12) {
                 Wordmark()
                 Spacer()
+                more
                 Toggle("Show frames", isOn: $model.rules.isOn)
                     .toggleStyle(.switch)
                     .labelsHidden()
@@ -22,13 +23,12 @@ struct MenuView: View {
             if let message = model.message {
                 MessageRow(text: message) { model.message = nil }
             }
-            HStack(spacing: 12) {
-                if let app = model.currentApp {
+            if let app = model.currentApp {
+                HStack {
                     AppLabel(app: app)
+                    Spacer()
                     AppFramePicker(model: model, app: app)
                 }
-                Spacer(minLength: 0)
-                more
             }
         }
         .padding(16)
@@ -43,12 +43,13 @@ struct MenuView: View {
             Divider()
             Button("Quit kapis") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
-            Image(systemName: "ellipsis.circle").font(.title3)
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).frame(width: 28, height: 28)
         }
         .menuStyle(.button)
         .buttonStyle(.borderless)
         .menuIndicator(.hidden)
         .fixedSize()
+        .foregroundStyle(.primary)
         .accessibilityLabel("More")
     }
 }

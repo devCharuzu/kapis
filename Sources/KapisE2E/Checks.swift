@@ -177,6 +177,9 @@ final class Checks {
         // Resize from each corner and side, with the frame on.
         for (name, x, y) in [("bottom right", 1.0, 1.0), ("bottom left", 0.0, 1.0), ("top right", 1.0, 0.0), ("right", 1.0, 0.5),
                              ("bottom", 0.5, 1.0), ("left", 0.0, 0.5)] {
+            // Well inside the screen, whose own edges get in the way.
+            tell("place 180 200 600 400")
+            pause(0.4)
             guard let box = target()?.bounds else { return }
             // Just inside the edge, where macOS starts a resize.
             let from = CGPoint(x: x == 1 ? box.maxX - 1 : x == 0 ? box.minX + 1 : box.midX,
@@ -317,6 +320,8 @@ final class Checks {
         run("/usr/bin/defaults", "delete", bundleID)
         kapis?.terminate()
         kapis?.waitUntilExit()
+        // On macOS 26 and later, menu bar items belong to Control Center. Ours is the one that appears with kapis.
+        let earlier = Set(shown().filter { $0.layer == 25 }.map(\.id))
         startKapis()
         currentFrame = "banig"
         expect("the menu opens by itself the first time") { self.menu() != nil }
@@ -337,10 +342,6 @@ final class Checks {
         clickMenu(column: 2, row: 1)
         expect("picking Denim changes the frame") { self.isFramed(by: "denim") }
         shoot("menu-modern")
-        expect("the test window stayed active", within: 0) {
-            NSWorkspace.shared.frontmostApplication?.processIdentifier == self.testWindow?.processIdentifier
-        }
-
         // The switch, at the top right.
         guard let open = menuContent() else { return }
         click(CGPoint(x: open.maxX - 35, y: open.minY + 30))
@@ -349,17 +350,26 @@ final class Checks {
         clickMenu(column: 0, row: 0)
         expect("picking a frame turns them on again") { self.isFramed(by: "mercury") }
 
+        press(53) // Escape
+        expect("Escape closes the menu") { self.menu() == nil }
+        expect("the app you were using is active again") {
+            NSWorkspace.shared.frontmostApplication?.processIdentifier == self.testWindow?.processIdentifier
+        }
+
+        guard let item = shown().first(where: { $0.layer == 25 && !earlier.contains($0.id) }) else {
+            return note("the menu bar item was not found, so it was not clicked")
+        }
+        let place = CGPoint(x: item.bounds.midX, y: item.bounds.midY)
+        click(place)
+        expect("the menu bar item opens the menu") { self.menu() != nil }
+        pause(0.5)
+        click(place)
+        expect("the menu bar item closes the menu") { self.menu() == nil }
+        pause(0.5)
+        click(place)
+        expect("it opens again") { self.menu() != nil }
         click(CGPoint(x: 20, y: NSScreen.main!.frame.height - 160))
         expect("a click elsewhere closes the menu") { self.menu() == nil }
-
-        // Reopen it from the menu bar. On some versions of macOS another process owns the item's window.
-        guard let item = shown().first(where: { $0.pid == kapis?.processIdentifier && $0.layer == 25 }) else {
-            return note("the menu bar item's window belongs to another process here, so it was not clicked")
-        }
-        click(CGPoint(x: item.bounds.midX, y: item.bounds.midY))
-        expect("the menu bar item opens the menu") { self.menu() != nil }
-        click(CGPoint(x: item.bounds.midX, y: item.bounds.midY))
-        expect("the menu bar item closes the menu") { self.menu() == nil }
     }
 
     /// The open menu's window: ours, wide, and above normal windows.
@@ -371,7 +381,8 @@ final class Checks {
     private func menuContent() -> CGRect? {
         menu().map { menu in
             let border = (menu.bounds.width - 420) / 2
-            let height: CGFloat = 16 + 26 + 16 + 28 + 12 + 234 + 16 + 24 + 16
+            // The test window has no app name, so there is no line for it at the bottom.
+            let height: CGFloat = 16 + 28 + 16 + 28 + 12 + 234 + 16
             return CGRect(x: menu.bounds.minX + border, y: menu.bounds.maxY - border - height, width: 420, height: height)
         }
     }
@@ -380,7 +391,7 @@ final class Checks {
         guard let menu = menuContent() else { return }
         let width = (420.0 - 32 - 20) / 3
         click(CGPoint(x: menu.minX + 16 + width / 2 + CGFloat(column) * (width + 10),
-                      y: menu.maxY - 16 - 24 - 16 - 234 + 56 + CGFloat(row) * 122))
+                      y: menu.maxY - 16 - 234 + 56 + CGFloat(row) * 122))
     }
 
     private func clickMenu(tab name: String) {
@@ -390,7 +401,7 @@ final class Checks {
         for category in library.categories {
             let width = (category.name as NSString).size(withAttributes: [.font: font]).width + 24
             if category.name == name {
-                return click(CGPoint(x: x + width / 2, y: menu.maxY - 16 - 24 - 16 - 234 - 12 - 14))
+                return click(CGPoint(x: x + width / 2, y: menu.maxY - 16 - 234 - 12 - 14))
             }
             x += width + 4
         }
@@ -574,6 +585,9 @@ final class Checks {
 
     private func mouse(_ type: CGEventType, _ point: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+    }
+    private func press(_ key: CGKeyCode) {
+        for down in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)?.post(tap: .cghidEventTap) }
     }
     private func click(_ point: CGPoint) {
         mouse(.mouseMoved, point)

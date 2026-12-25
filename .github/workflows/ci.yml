@@ -24,6 +24,7 @@ jobs:
   # Intel machines, as GitHub often has no Apple silicon ones free. The app is built for both either way.
   unit:
     name: Unit tests (macOS)
+    timeout-minutes: 12
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4

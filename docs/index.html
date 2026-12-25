@@ -3,104 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>kapis: illustrated frames for your Mac windows</title>
-<meta name="description" content="A free, open-source Mac app that puts an illustrated frame around the window you are using.">
+<title>kapis: frames for your Mac windows</title>
+<meta name="description" content="A free Mac app that puts an illustrated frame around the window you are using.">
 <link rel="icon" href="icon.png">
 <style>
   /* Colours from the kapis brand board. */
-  :root { --lagoon: #12403E; --tide: #0F5A56; --narra: #C98B4E; --shell: #F7F1E6; --mist: #DDEFE9; --lamp: #FFC24B; --ink: #12302F; --soft: #47605E; }
+  :root { --lagoon: #12403E; --mist: #DDEFE9; --lamp: #FFC24B; --ink: #12302F; --soft: #47605E; }
   * { box-sizing: border-box; }
-  body { margin: 0; color: var(--ink); background: #fff; font: 18px/1.55 Figtree, "Helvetica Neue", Arial, sans-serif; }
-  h1, h2 { font-family: Sora, Figtree, "Helvetica Neue", Arial, sans-serif; font-weight: 600; letter-spacing: -0.015em; line-height: 1.15; margin: 0; text-wrap: balance; }
-  a { color: var(--tide); }
-  main, footer { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  body { margin: 0; color: var(--ink); background: #fff; font: 18px/1.5 Figtree, "Helvetica Neue", Arial, sans-serif; }
+  h1, h2 { font-family: Sora, Figtree, "Helvetica Neue", Arial, sans-serif; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0; text-wrap: balance; }
+  a { color: var(--lagoon); }
   .top { background: var(--mist); }
-  .hero { max-width: 1080px; margin: 0 auto; padding: 72px 24px; display: grid; grid-template-columns: 1fr 1.25fr; gap: 56px; align-items: center; }
-  .hero img.word { height: 52px; display: block; margin-bottom: 32px; }
-  h1 { font-size: clamp(34px, 5vw, 48px); }
-  .hero p { font-size: 20px; margin: 16px 0 28px; }
-  .get { display: inline-block; padding: 14px 24px; border-radius: 14px; background: var(--lagoon); color: #fff; font-weight: 600; text-decoration: none; }
-  .get:hover { background: var(--tide); }
-  .get:focus-visible, .picker label:focus-within { outline: 3px solid var(--lamp); outline-offset: 2px; }
-  .hero small { display: block; margin-top: 12px; color: var(--soft); font-size: 15px; }
-  /* The frame picker works without scripts: each radio button shows its picture. */
-  .stage { position: relative; aspect-ratio: 3 / 2; border-radius: 20px; overflow: hidden; }
+  .wide { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .hero { padding-top: 88px; padding-bottom: 88px; display: grid; grid-template-columns: 1fr 1.35fr; gap: 64px; align-items: center; }
+  .hero .word { height: 44px; display: block; margin-bottom: 40px; }
+  h1 { font-size: clamp(38px, 5vw, 56px); }
+  .hero p { font-size: 20px; margin: 20px 0 32px; }
+  .get { display: inline-block; padding: 14px 26px; border-radius: 999px; background: var(--lagoon); color: #fff; font-weight: 600; text-decoration: none; }
+  .get:hover { background: #0F5A56; }
+  a:focus-visible, .picker label:has(:focus-visible) { outline: 3px solid var(--lagoon); outline-offset: 3px; border-radius: 999px; }
+  small { display: block; margin-top: 14px; color: var(--soft); font-size: 15px; }
+  /* The picker needs no script: each radio button shows its picture. */
+  .stage { position: relative; aspect-ratio: 3 / 2; border-radius: 24px; overflow: hidden; }
   .stage img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-  .picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; border: 0; padding: 0; }
-  .picker label { padding: 10px 14px; border-radius: 12px; background: #fff; font-size: 16px; cursor: pointer; }
+  .show:has(#banig:checked) .banig,
+  .show:has(#mercury:checked) .mercury,
+  .show:has(#gilded:checked) .gilded,
+  .show:has(#nightlight:checked) .nightlight,
+  .show:has(#monstera:checked) .monstera { opacity: 1; }
+  .picker { display: flex; flex-wrap: wrap; gap: 4px; margin: 16px 0 0; border: 0; padding: 0; }
+  .picker label { padding: 8px 16px; border-radius: 999px; font-size: 16px; cursor: pointer; }
   .picker input { position: absolute; opacity: 0; }
   .picker label:has(:checked) { background: var(--lamp); font-weight: 600; }
-  .show:has(#banig:checked) .banig,
-  .show:has(#bintana:checked) .bintana,
-  .show:has(#mercury:checked) .mercury,
-  .show:has(#denim:checked) .denim,
-  .show:has(#gilded:checked) .gilded,
-  .show:has(#lace:checked) .lace,
-  .show:has(#bloom:checked) .bloom,
-  .show:has(#postcard:checked) .postcard,
-  .show:has(#nightlight:checked) .nightlight,
-  .show:has(#picnic:checked) .picnic { opacity: 1; }
-  section { padding: 64px 0 0; max-width: 680px; }
-  h2 { font-size: 30px; margin-bottom: 12px; }
-  footer { padding-top: 72px; padding-bottom: 56px; color: var(--soft); font-size: 16px; }
-  @media (max-width: 820px) { .hero { grid-template-columns: 1fr; padding: 48px 24px; gap: 40px; } }
+  .gallery { padding-top: 88px; }
+  h2 { font-size: 28px; margin-bottom: 20px; }
+  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px 16px; margin: 0 0 64px; padding: 0; list-style: none; }
+  .row img { width: 100%; height: auto; border-radius: 16px; display: block; margin-bottom: 8px; }
+  .row li { font-size: 16px; }
+  .own { background: var(--lagoon); color: #fff; border-radius: 28px; padding: 56px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; }
+  .own h2 { margin: 0 0 8px; }
+  .own p { margin: 0; max-width: 34em; }
+  .own a { background: var(--lamp); color: var(--ink); }
+  .own a:hover { background: #FFD27A; }
+  footer.wide { padding-top: 48px; padding-bottom: 56px; color: var(--soft); font-size: 16px; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding-top: 56px; padding-bottom: 56px; gap: 40px; } .row { grid-template-columns: repeat(3, 1fr); } .own { padding: 32px 24px; } }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr 1fr; } }
   @media (prefers-reduced-motion: no-preference) { .stage img { transition: opacity .2s; } }
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="hero">
+  <div class="wide hero">
     <div>
       <img class="word" src="wordmark.svg" alt="kapis">
       <h1>Let a little light in.</h1>
-      <p>A free Mac app that puts an illustrated frame around the window you are using.</p>
+      <p>A free Mac app that puts a frame around the window you are using.</p>
       <a class="get" href="https://github.com/devCharuzu/kapis/releases">Download for Mac</a>
-      <small>macOS 14 or later, on Intel and Apple silicon.</small>
+      <small>macOS 14 or later. No permissions, no network.</small>
     </div>
     <div class="show">
       <div class="stage">
-        <img class="banig" src="frame-banig.png" alt="Banig: bright woven diamonds">
-        <img class="bintana" src="frame-bintana.png" alt="Bintana: shell panes in narra wood, with one lit">
-        <img class="mercury" src="frame-mercury.png" alt="Mercury: poured liquid chrome">
-        <img class="denim" src="frame-denim.png" alt="Denim: stitched hems and brass buttons">
-        <img class="gilded" src="frame-gilded.png" alt="Gilded: a carved golden picture frame">
-        <img class="lace" src="frame-lace.png" alt="Lace: open lace with a green satin ribbon">
-        <img class="bloom" src="frame-bloom.png" alt="Bloom: pixel-art vines and flowers">
-        <img class="postcard" src="frame-postcard.png" alt="Postcard: stamp edges and airmail stripes">
-        <img class="nightlight" src="frame-nightlight.png" alt="Nightlight: stars, a sleepy moon and a cloud">
-        <img class="picnic" src="frame-picnic.png" alt="Picnic: red gingham with a scalloped edge">
+        <img class="banig" src="frames/banig.webp" width="960" height="640" alt="Banig: a woven sleeping mat">
+        <img class="mercury" src="frames/mercury.webp" width="960" height="640" alt="Mercury: poured liquid chrome">
+        <img class="gilded" src="frames/gilded.webp" width="960" height="640" alt="Gilded: a carved gold picture frame">
+        <img class="nightlight" src="frames/nightlight.webp" width="960" height="640" alt="Nightlight: stars, a sleepy moon and a cloud">
+        <img class="monstera" src="frames/monstera.webp" width="960" height="640" alt="Monstera: layered tropical leaves">
       </div>
       <fieldset class="picker" aria-label="Choose a frame">
         <label><input type="radio" name="frame" id="banig" checked>Banig</label>
-        <label><input type="radio" name="frame" id="bintana">Bintana</label>
         <label><input type="radio" name="frame" id="mercury">Mercury</label>
-        <label><input type="radio" name="frame" id="denim">Denim</label>
         <label><input type="radio" name="frame" id="gilded">Gilded</label>
-        <label><input type="radio" name="frame" id="lace">Lace</label>
-        <label><input type="radio" name="frame" id="bloom">Bloom</label>
-        <label><input type="radio" name="frame" id="postcard">Postcard</label>
         <label><input type="radio" name="frame" id="nightlight">Nightlight</label>
-        <label><input type="radio" name="frame" id="picnic">Picnic</label>
+        <label><input type="radio" name="frame" id="monstera">Monstera</label>
       </fieldset>
     </div>
   </div>
 </div>
-<main>
-  <section>
-    <h2>Draw your own frame</h2>
-    <p>A frame is a folder of PNG pictures and one small text file. If you can draw a PNG, you can make one, and share it for everyone to use.</p>
-    <p><a href="https://github.com/devCharuzu/kapis/blob/main/docs/make-your-own-frame.md">Read the guide</a></p>
-  </section>
-  <section>
-    <h2>It stays out of your way</h2>
-    <p>Clicks go straight through the frame. It steps aside while you drag a window, and in full screen. You can switch it off for any app.</p>
-    <p>kapis asks for no permissions, never reads what is in your windows, and never uses the network.</p>
-  </section>
-  <section>
-    <h2>Why “kapis”?</h2>
-    <p>Say it KAH-pis. It is the thin, milky shell set into the sliding windows of old Filipino houses.</p>
-  </section>
+<main class="wide gallery">
+  <h2>Filipino</h2>
+  <ul class="row">
+    <li><img src="frames/banig.webp" width="960" height="640" loading="lazy" alt="A woven sleeping mat">Banig</li>
+    <li><img src="frames/bintana.webp" width="960" height="640" loading="lazy" alt="A shell window with one pane lit">Bintana</li>
+    <li><img src="frames/parol.webp" width="960" height="640" loading="lazy" alt="Christmas star lanterns">Parol</li>
+    <li><img src="frames/jeepney.webp" width="960" height="640" loading="lazy" alt="Painted waves in riveted steel">Jeepney</li>
+    <li><img src="frames/inabel.webp" width="960" height="640" loading="lazy" alt="Whirling squares, inspired by handwoven Ilocos cotton">Inabel</li>
+  </ul>
+  <h2>Modern</h2>
+  <ul class="row">
+    <li><img src="frames/mercury.webp" width="960" height="640" loading="lazy" alt="Poured liquid chrome">Mercury</li>
+    <li><img src="frames/glass.webp" width="960" height="640" loading="lazy" alt="Thick, clear glass">Glass</li>
+    <li><img src="frames/neon.webp" width="960" height="640" loading="lazy" alt="Glowing pink and blue tubes">Neon</li>
+    <li><img src="frames/aura.webp" width="960" height="640" loading="lazy" alt="A soft ring of colour">Aura</li>
+    <li><img src="frames/blocks.webp" width="960" height="640" loading="lazy" alt="Bold flat shapes">Blocks</li>
+    <li><img src="frames/denim.webp" width="960" height="640" loading="lazy" alt="Stitched hems and brass buttons">Denim</li>
+  </ul>
+  <h2>Classic</h2>
+  <ul class="row">
+    <li><img src="frames/gilded.webp" width="960" height="640" loading="lazy" alt="A carved gold picture frame">Gilded</li>
+    <li><img src="frames/lace.webp" width="960" height="640" loading="lazy" alt="Open lace with a satin ribbon">Lace</li>
+    <li><img src="frames/deco.webp" width="960" height="640" loading="lazy" alt="Black lacquer with gold fans">Deco</li>
+    <li><img src="frames/porcelain.webp" width="960" height="640" loading="lazy" alt="White tiles painted in cobalt blue">Porcelain</li>
+    <li><img src="frames/stained-glass.webp" width="960" height="640" loading="lazy" alt="Jewel-coloured glass and lead">Stained Glass</li>
+  </ul>
+  <h2>Playful</h2>
+  <ul class="row">
+    <li><img src="frames/bloom.webp" width="960" height="640" loading="lazy" alt="Pixel-art vines and flowers">Bloom</li>
+    <li><img src="frames/postcard.webp" width="960" height="640" loading="lazy" alt="Stamp edges and airmail stripes">Postcard</li>
+    <li><img src="frames/nightlight.webp" width="960" height="640" loading="lazy" alt="Stars, a sleepy moon and a cloud">Nightlight</li>
+    <li><img src="frames/picnic.webp" width="960" height="640" loading="lazy" alt="Red gingham with a scalloped edge">Picnic</li>
+    <li><img src="frames/candy.webp" width="960" height="640" loading="lazy" alt="A candy cane, gumdrops and sprinkles">Candy</li>
+  </ul>
+  <h2>Nature</h2>
+  <ul class="row">
+    <li><img src="frames/monstera.webp" width="960" height="640" loading="lazy" alt="Layered tropical leaves">Monstera</li>
+    <li><img src="frames/bamboo.webp" width="960" height="640" loading="lazy" alt="Poles lashed with cord">Bamboo</li>
+    <li><img src="frames/tide.webp" width="960" height="640" loading="lazy" alt="Foam on wet sand, with shells">Tide</li>
+    <li><img src="frames/frost.webp" width="960" height="640" loading="lazy" alt="Ice crystals">Frost</li>
+    <li><img src="frames/autumn.webp" width="960" height="640" loading="lazy" alt="Fallen leaves in amber and rust">Autumn</li>
+  </ul>
+  <div class="own">
+    <div>
+      <h2>Make your own</h2>
+      <p>A frame is a folder of PNG pictures and one small text file. No code needed.</p>
+    </div>
+    <a class="get" href="https://github.com/devCharuzu/kapis/blob/main/docs/make-your-own-frame.md">Read the guide</a>
+  </div>
 </main>
-<footer>Free and open source. <a href="https://github.com/devCharuzu/kapis">kapis on GitHub</a></footer>
+<footer class="wide">Free and open source on <a href="https://github.com/devCharuzu/kapis">GitHub</a>.</footer>
 </body>
 </html>

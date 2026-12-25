@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "id": "parol",
+  "name": "Parol",
+  "category": "Filipino",
+  "author": "kapis",
+  "license": "CC-BY-4.0",
+  "style": "smooth",
+  "thickness": 60,
+  "corners": [
+    "top-left.png",
+    "top-right.png",
+    "bottom-right.png",
+    "bottom-left.png"
+  ],
+  "edges": {
+    "top": [
+      "top-1.png",
+      "top-2.png",
+      "top-3.png",
+      "top-4.png"
+    ],
+    "right": [
+      "right-1.png",
+      "right-2.png",
+      "right-3.png",
+      "right-4.png"
+    ],
+    "bottom": [
+      "bottom-1.png",
+      "bottom-2.png",
+      "bottom-3.png",
+      "bottom-4.png"
+    ],
+    "left": [
+      "left-1.png",
+      "left-2.png",
+      "left-3.png",
+      "left-4.png"
+    ]
+  },
+  "edgeFit": "repeat",
+  "lining": {
+    "color": "#14502E",
+    "width": 3,
+    "stitch": "#FFE08A"
+  },
+  "overlays": [],
+  "dark": null
+}
