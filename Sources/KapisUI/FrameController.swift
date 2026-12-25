@@ -55,6 +55,10 @@ final class FrameController {
         model.objectWillChange.receive(on: RunLoop.main)
             .sink { [weak self] in self?.update() }
             .store(in: &subscriptions)
+        // A frame's pictures may have changed while its sizes stayed the same.
+        model.$library.receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.panel.forgetLayout() }
+            .store(in: &subscriptions)
         NSApp.publisher(for: \.effectiveAppearance).receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.update() }
             .store(in: &subscriptions)
