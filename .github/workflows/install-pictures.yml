@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-15-intel, xcode-27]
+        os: [macos-26-intel, macos-26, xcode-27]
     steps:
       - name: Build the helper
         run: |
@@ -76,6 +76,13 @@ jobs:
                   let f = frame(e); print("pressing", text(e), f, AXUIElementPerformAction(e, "AXPress" as CFString).rawValue); return true
               }
               if !found { print("no button \(a[3])") }
+          case "await":   // until something on screen in that app says this
+              let end = Date().addingTimeInterval(Double(a[4])!); var ok = false
+              while !ok, Date() < end {
+                  if largest(a[2]) != nil, let e = app(a[2]) { ok = walk(e) { e, _ in text(e).contains(a[3]) } }
+                  if !ok { Thread.sleep(forTimeInterval: 0.5) }
+              }
+              print(ok ? "found" : "NOT FOUND", a[3], "in", a[2]); Thread.sleep(forTimeInterval: 1.5)
           case "shot":
               guard let w = largest(a[2]) else { print("no window of \(a[2])"); exit(0) }
               let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l", "\(w.id)", a[3]]; try! p.run(); p.waitUntilExit()
@@ -94,21 +101,21 @@ jobs:
           MARK="0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)"   # what Safari adds to a download
           xattr -w com.apple.quarantine "$MARK" "$DMG"
           ./helper sharp; sleep 3
-          open "$DMG"; sleep 7; ./helper list; ./helper shot Finder 1-dmg.png
+          open "$DMG"; ./helper await Finder Applications 40; ./helper list; ./helper shot Finder 1-dmg.png
           cp -R /Volumes/kapis/Kapis.app /Applications/; xattr -w com.apple.quarantine "$MARK" /Applications/Kapis.app
           xattr /Applications/Kapis.app; spctl -a -vv /Applications/Kapis.app
-          echo "== first launch"; open /Applications/Kapis.app & sleep 8
+          echo "== first launch"; open /Applications/Kapis.app & ./helper await CoreServicesUIAgent "Not Opened" 60
           ./helper list; screencapture -x -t jpg all-first.jpg
-          for o in CoreServicesUIAgent UserNotificationCenter; do ./helper tree $o; done
+          ./helper tree CoreServicesUIAgent
           ./helper shot CoreServicesUIAgent 2-blocked.png
           ./helper press CoreServicesUIAgent Done; sleep 2; ./helper list | grep -i CoreServices
-          echo "== settings"; open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 9
+          echo "== settings"; open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; ./helper await "System Settings" "Open Anyway" 70
           ./helper list; ./helper tree "System Settings" | grep -iE "kapis|anyway|security|allow app|blocked|known"
           ./helper shot "System Settings" 3-settings.png; screencapture -x -t jpg all-settings.jpg
-          echo "== open anyway"; ./helper press "System Settings" "Open Anyway"; sleep 5
+          echo "== open anyway"; ./helper press "System Settings" "Open Anyway"; ./helper await CoreServicesUIAgent "Open Anyway" 40
           ./helper list; for o in CoreServicesUIAgent SecurityAgent; do echo "-- $o"; ./helper tree $o; done
           ./helper shot CoreServicesUIAgent 4-confirm.png; screencapture -x -t jpg all-confirm.jpg
-          echo "== second open anyway"; ./helper press CoreServicesUIAgent "Open Anyway"; sleep 5
+          echo "== second open anyway"; ./helper press CoreServicesUIAgent "Open Anyway"; sleep 12
           ./helper list; for o in SecurityAgent coreauthd CoreServicesUIAgent; do echo "-- $o"; ./helper tree $o; done
           screencapture -x -t jpg all-password.jpg; pgrep -lx Kapis
           sips -Z 1100 -s formatOptions 55 all-*.jpg > /dev/null 2>&1
