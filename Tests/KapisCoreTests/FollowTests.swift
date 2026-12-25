@@ -59,6 +59,8 @@ final class WindowPickerTests: XCTestCase {
         XCTAssertFalse(isOpen([cover(7, 20), cover(8, -2_147_483_624)]))
         XCTAssertTrue(isOpen([cover(8, 19), cover(7, 20), cover(8, -2_147_483_624)]))
 
+        let leftBehind = window(1, 0, 0, 1440, 900, pid: 7, layer: 18, alpha: 0)
+        XCTAssertFalse(isOpen([leftBehind, cover(7, 20)]), "still listed, but not to be seen")
         XCTAssertFalse(isOpen([cover(9, 19)]), "another app's overlay")
         XCTAssertFalse(isOpen([cover(8, 19, width: 200)]), "too small")
     }

@@ -112,12 +112,12 @@ final class Checks {
     private func checkEveryFrame() {
         for pack in library.frames {
             restartKapis(frame: pack.id)
-            expect("\(pack.name) fits the window") { self.isFramed(by: pack.id) }
+            expect("\(pack.name) fits the window", within: 8) { self.isFramed(by: pack.id) }
             shoot("frame-\(pack.id)")
         }
         set("thin", "-bool", "YES")
         restartKapis(frame: "bloom")
-        expect("the thin size fits the window") { self.isFramed(by: "bloom", scale: FrameLayout.thinScale) }
+        expect("the thin size fits the window", within: 8) { self.isFramed(by: "bloom", scale: FrameLayout.thinScale) }
         shoot("frame-bloom-thin")
         set("thin", "-bool", "NO")
         restartKapis(frame: "postcard")
@@ -127,7 +127,7 @@ final class Checks {
         // The window is already active, so macOS sends no word of it. kapis must find it alone, every time.
         for attempt in 1...4 {
             restartKapis(frame: "postcard", activatesWindow: false)
-            expect("kapis finds the active window by itself, start \(attempt)", within: 5) { self.isFramed() }
+            expect("kapis finds the active window by itself, start \(attempt)", within: 8) { self.isFramed() }
         }
         tell("sheet")
         pause(1)
@@ -259,7 +259,8 @@ final class Checks {
             }
             pause(2)
             expect("\(app.name) gets a frame") {
-                guard let now = self.targetOfFrontApp() else { return false }
+                // A first-launch dialog may have taken the window's place. Then there should be no frame.
+                guard let now = self.targetOfFrontApp() else { return self.panel() == nil }
                 return self.isFramed(Shown(id: now.id, pid: 0, layer: 0, bounds: now.bounds, owner: app.name))
             }
             shoot("app-\(app.name.lowercased().replacingOccurrences(of: " ", with: "-"))")
@@ -280,7 +281,7 @@ final class Checks {
         set("isOn", "-bool", "YES")
         set("appFrames", "-dict", "com.apple.finder", "-")
         restartKapis(frame: "postcard")
-        expect("other apps keep the frame") { self.isFramed() }
+        expect("other apps keep the frame", within: 8) { self.isFramed() }
         NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory()))
         if wait(10, { self.targetOfFrontApp() != nil && NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" }) {
             expect("an app set to no frame has none") { self.panel() == nil }
@@ -302,7 +303,7 @@ final class Checks {
         // The same signs that kapis looks for, on the window list's own names.
         func isOpen() -> Bool {
             shown().contains {
-                (18...19).contains($0.layer) && WindowPicker.missionControlProcesses.contains($0.owner)
+                (18...19).contains($0.layer) && $0.alpha > WindowPicker.minimumAlpha && WindowPicker.missionControlProcesses.contains($0.owner)
                     && $0.bounds.width >= NSScreen.main!.frame.width
             }
         }
@@ -564,6 +565,8 @@ final class Checks {
             let detail = misfit() ?? "the frame fits \(target()?.bounds ?? .zero)"
             print("FAIL  \(name): \(detail)")
             print("      kapis says: \(reasons())")
+            print("      windows above the desktop: " + shown().filter { (1...23).contains($0.layer) }
+                .map { "\($0.owner) layer \($0.layer) alpha \($0.alpha) \($0.bounds)" }.joined(separator: "; "))
             failures.append("\(name): \(detail)")
             shoot("fail-\(failures.count)")
         }

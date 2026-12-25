@@ -51,6 +51,10 @@ final class FrameController {
         let workspace = NSWorkspace.shared.notificationCenter
         on(workspace, [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
                        NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification]) { _ in }
+        // This also catches changes that come without a notification. Asking for the value on every check would be slow.
+        NSWorkspace.shared.publisher(for: \.frontmostApplication).receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.update() }
+            .store(in: &subscriptions)
         // The panel belongs to one Space. Putting it away lets it open again on the new one.
         on(workspace, [NSWorkspace.activeSpaceDidChangeNotification]) { $0.panel.hide(fades: false) }
         on(workspace, [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification,
@@ -79,7 +83,7 @@ final class FrameController {
 
     /// The timer's check. At rest nearly every one finds nothing new, so it looks for changes before doing any work.
     private func check() {
-        if pace == .resting, let lastGlance, frontApp.map({ $0 == activeApp }) ?? true {
+        if pace == .resting, let lastGlance {
             // Windows seldom change by themselves. With nobody at the keyboard or mouse, one check a second is plenty.
             let time = ProcessInfo.processInfo.systemUptime
             if time - lastCheck < 0.9, Self.secondsSinceInput > 5 { return }
@@ -106,7 +110,7 @@ final class FrameController {
         showCurrentApp()
 
         guard !isAway, model.rules.isOn else {
-            // Nothing can change until a notification or a setting wakes us.
+            // Nothing can change until a notification or a setting wakes us. The same goes for an app with no frame.
             return rest(isAway ? "hidden: the screen is asleep or locked" : "hidden: frames are off", at: .stopped)
         }
         guard let app = activeApp, !app.isTerminated else {
@@ -115,7 +119,7 @@ final class FrameController {
             return rest("hidden: waiting for an active app", at: .resting)
         }
         guard let pack = model.frame(for: app.bundleIdentifier) else {
-            return rest("hidden: no frame for this app", at: .resting)
+            return rest("hidden: no frame for this app", at: .stopped)
         }
 
         // Glance first. Anything that changes from here on, even while we work, will differ from it at the next check.

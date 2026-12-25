@@ -65,7 +65,7 @@ public enum WindowPicker {
         in windows: [WindowInfo], screens: [CGRect], processName: (Int32) -> String?
     ) -> Bool {
         windows.contains { window in
-            missionControlLayers.contains(window.layer)
+            missionControlLayers.contains(window.layer) && window.alpha > minimumAlpha
                 && screens.contains { window.bounds.insetBy(dx: -1, dy: -1).contains($0) }
                 && processName(window.processID).map(missionControlProcesses.contains) == true
         }
