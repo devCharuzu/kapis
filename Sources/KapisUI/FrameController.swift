@@ -16,6 +16,9 @@ final class FrameController {
     private var timer: Timer?
     private var pace = Pace.stopped
     private var activeApp: NSRunningApplication?
+    /// What the screen looked like just before the last full look, and the active app's windows then.
+    private var lastGlance: WindowList.Glance?
+    private var watched: [UInt32] = []
     /// The screen is asleep or locked, or another user is using the Mac.
     private var isAway = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -69,8 +72,15 @@ final class FrameController {
         }
     }
 
-    /// One look at the screen, and one decision.
+    /// The timer's check. At rest nearly every one finds nothing new, so it looks for changes before doing any work.
+    private func check() {
+        if pace == .resting, let lastGlance, WindowList.glance(at: watched) == lastGlance { return }
+        update()
+    }
+
+    /// One full look at the screen, and one decision.
     private func update() {
+        lastGlance = nil
         if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
             // While our own menu or settings are in front, the frame stays where it was.
             activeApp = front
@@ -84,10 +94,17 @@ final class FrameController {
             return setPace(.stopped)
         }
 
+        // Glance first. Anything that changes from here on, even while we work, will differ from it at the next check.
+        let before = pace == .fast ? nil : WindowList.glance(at: watched)
         let windows = WindowList.read()
+        let screens = WindowList.screens
+        if WindowPicker.isMissionControlOpen(in: windows, dockProcess: WindowList.dockProcess, screens: screens) {
+            panel.hide(fades: false)
+            return setPace(.resting)
+        }
         let decision = machine.update(.init(
             time: ProcessInfo.processInfo.systemUptime,
-            target: WindowPicker.target(in: windows, activeProcess: app.processIdentifier, screens: WindowList.screens),
+            target: WindowPicker.target(in: windows, activeProcess: app.processIdentifier, screens: screens),
             mouseIsDown: NSEvent.pressedMouseButtons & 1 == 1))
 
         if let target = decision.frame {
@@ -98,6 +115,9 @@ final class FrameController {
             panel.hide(fades: decision.fades)
         }
         setPace(decision.needsFastChecks ? .fast : .resting)
+        let nowWatched = windows.filter { $0.processID == app.processIdentifier && $0.layer == 0 }.map(\.id)
+        if nowWatched == watched, pace == .resting { lastGlance = before }
+        watched = nowWatched
     }
 
     private func showCurrentApp() {
@@ -114,7 +134,7 @@ final class FrameController {
         timer = nil
         guard new != .stopped else { return }
         let timer = Timer(timeInterval: new.interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.update() }
+            MainActor.assumeIsolated { self?.check() }
         }
         // Lets macOS group our checks with other work, which saves battery.
         timer.tolerance = new == .resting ? 0.1 : 0

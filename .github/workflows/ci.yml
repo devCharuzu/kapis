@@ -69,25 +69,31 @@ jobs:
       matrix:
         # xcode-27 is the label for macOS 27. GitHub no longer hosts macOS 14.
         os: [macos-15, macos-15-intel, macos-26, xcode-27]
-        part: [frames, windows, mouse, apps, spaces]
+        part: [frames, "windows mouse spaces", apps]
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: app
       - run: tar -xzf kapis-ci.tgz
       - name: Drive real windows
-        run: ./KapisE2E run Kapis.app shots ${{ matrix.part }}
+        run: |
+          failed=0
+          for part in ${{ matrix.part }}; do
+            echo "== $part"
+            ./KapisE2E run Kapis.app "shots/$part" "$part" || failed=1
+          done
+          exit $failed
       - name: Report
         if: always()
         run: |
           # Shown on the run's page, so results can be read without opening the log.
-          while IFS= read -r line; do echo "::notice title=${{ matrix.os }} ${{ matrix.part }}::$line"; done < shots/report.txt || true
+          while IFS= read -r line; do echo "::notice title=${{ matrix.os }} ${{ matrix.part }}::$line"; done < <(cat shots/*/report.txt)
       - name: Small previews (temporary)
         if: always()
         run: |
-          cd shots; for f in following.png frame-*.png sheet.png drag-*.png app-*.png mission-control.png full-screen.png after-full-screen.png fail-*.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 45 -Z 1000 "$f" --out p.jpg >/dev/null; echo "IMG $f $(base64 < p.jpg | tr -d '\n')"; done
+          cd shots; for f in */{following,frame-*,sheet,drag-*,app-*,not-*,mission-control,after-full-screen,fail-*}.png; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 45 -Z 1000 "$f" --out p.jpg >/dev/null; echo "IMG $f $(base64 < p.jpg | tr -d '\n')"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots-${{ matrix.os }}-${{ matrix.part }}
+          name: shots-${{ matrix.os }}-${{ strategy.job-index }}
           path: shots

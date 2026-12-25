@@ -108,6 +108,36 @@ final class DrawingTests: XCTestCase {
         return image
     }
 
+    /// The quick check must notice the same changes as a full look.
+    func testAGlanceNoticesMovesAndNewWindows() {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        func open(_ x: CGFloat) -> NSWindow {
+            let window = NSWindow(contentRect: CGRect(x: x, y: 200, width: 300, height: 200), styleMask: [.titled],
+                                  backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.orderFrontRegardless()
+            return window
+        }
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.3)) }
+        let window = open(200)
+        settle()
+        let id = UInt32(window.windowNumber)
+        let first = WindowList.glance(at: [id])
+        XCTAssertTrue(first.order.contains(id))
+        XCTAssertEqual(first.places, WindowList.read().filter { $0.id == id }.map(\.bounds))
+        XCTAssertEqual(WindowList.glance(at: [id]), first)
+
+        window.setFrameOrigin(CGPoint(x: 260, y: 200))
+        settle()
+        let moved = WindowList.glance(at: [id])
+        XCTAssertNotEqual(moved.places, first.places)
+        let another = open(500)
+        settle()
+        XCTAssertNotEqual(WindowList.glance(at: [id]).order, moved.order)
+        another.close()
+        window.close()
+    }
+
     func testChoicesAreSaved() {
         let first = model()
         XCTAssertTrue(first.isFirstLaunch)

@@ -51,6 +51,26 @@ public enum WindowPicker {
         return TargetWindow(id: chosen.id, bounds: chosen.bounds)
     }
 
+    /// While Mission Control is open, the Dock covers each screen with an extra window on this layer.
+    static let missionControlLayer = 18
+
+    /// Windows shrink and move about in Mission Control, so no frame could stay with them.
+    public static func isMissionControlOpen(in windows: [WindowInfo], dockProcess: @autoclosure () -> Int32?, screens: [CGRect]) -> Bool {
+        windows.contains { window in
+            window.layer == missionControlLayer && window.processID == dockProcess()
+                && screens.contains { window.bounds.insetBy(dx: -1, dy: -1).contains($0) }
+        }
+    }
+
+    /// True when a frame is in front of its window, with at most the window's own sheets in between.
+    /// macOS always puts a frame above a sheet, and the sheet shows through its clear middle.
+    public static func isInPlace(frame: UInt32, over target: TargetWindow, in windows: [WindowInfo]) -> Bool {
+        let normal = windows.filter { $0.layer == 0 }
+        guard let ours = normal.firstIndex(where: { $0.id == frame }),
+              let theirs = normal.firstIndex(where: { $0.id == target.id }), ours < theirs else { return false }
+        return normal[(ours + 1)..<theirs].allSatisfy { $0.processID == normal[theirs].processID }
+    }
+
     private static func isSheet(_ sheet: CGRect, of parent: CGRect) -> Bool {
         abs(sheet.midX - parent.midX) <= 1.5
             && sheet.width < parent.width && sheet.height < parent.height

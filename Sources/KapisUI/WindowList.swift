@@ -23,6 +23,33 @@ enum WindowList {
         }
     }
 
+    /// Just enough to tell whether anything has changed: which windows are on screen, in order,
+    /// and where a few of them are. This costs far less than `read()`.
+    struct Glance: Equatable {
+        let order: [UInt32]
+        let places: [CGRect]
+    }
+
+    static func glance(at watched: [UInt32]) -> Glance {
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        // These arrays hold window numbers in place of pointers, so they cannot be bridged to Swift arrays.
+        let list = CGWindowListCreate(options, kCGNullWindowID)
+        let order = (0..<(list.map(CFArrayGetCount) ?? 0)).map { index in
+            UInt32(truncatingIfNeeded: UInt(bitPattern: CFArrayGetValueAtIndex(list, index)))
+        }
+        guard !watched.isEmpty else { return Glance(order: order, places: []) }
+        var numbers = watched.map { UnsafeRawPointer(bitPattern: UInt($0)) }
+        let wanted = CFArrayCreate(kCFAllocatorDefault, &numbers, numbers.count, nil)
+        let found = wanted.flatMap { CGWindowListCreateDescriptionFromArray($0) } as? [NSDictionary] ?? []
+        return Glance(order: order, places: found.map { entry in
+            (entry[kCGWindowBounds] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .null
+        })
+    }
+
+    static var dockProcess: Int32? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+    }
+
     /// Displays in the window list's coordinates: y goes down from the top of the main screen.
     static var screens: [CGRect] { NSScreen.screens.map { flip($0.frame) } }
 

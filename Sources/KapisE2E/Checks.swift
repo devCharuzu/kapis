@@ -205,11 +205,15 @@ final class Checks {
 
     private func checkOtherApps() {
         // The plan's list: Finder, Safari, another browser, a code editor, an Office app.
+        // Opening a file skips most welcome screens.
+        let page = output.appendingPathComponent("page.html"), code = output.appendingPathComponent("Example.swift")
+        try? "<title>kapis</title><h1>A page</h1>".write(to: page, atomically: true, encoding: .utf8)
+        try? "let greeting = \"hello\"\n".write(to: code, atomically: true, encoding: .utf8)
         let apps: [(name: String, id: String, file: String?)] = [
             ("Finder", "com.apple.finder", NSHomeDirectory()), ("Safari", "com.apple.Safari", nil),
-            ("TextEdit", "com.apple.TextEdit", "/etc/hosts"), ("Chrome", "com.google.Chrome", nil),
-            ("Firefox", "org.mozilla.firefox", nil), ("Edge", "com.microsoft.edgemac", nil),
-            ("VS Code", "com.microsoft.VSCode", nil), ("Xcode", "com.apple.dt.Xcode", nil),
+            ("TextEdit", "com.apple.TextEdit", "/etc/hosts"), ("Chrome", "com.google.Chrome", page.path),
+            ("Firefox", "org.mozilla.firefox", page.path), ("Edge", "com.microsoft.edgemac", page.path),
+            ("VS Code", "com.microsoft.VSCode", code.path), ("Xcode", "com.apple.dt.Xcode", code.path),
         ]
         for app in apps {
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.id) else {
@@ -224,13 +228,16 @@ final class Checks {
                 NSWorkspace.shared.openApplication(at: url, configuration: options)
             }
             var picked: TargetWindow?
-            let opened = wait(25) {
+            let opened = wait(20) {
                 guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == app.id else { return false }
                 picked = self.targetOfFrontApp()
                 return picked != nil
             }
             guard opened else {
-                note("\(app.name) did not open a normal window here")
+                let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+                note("\(app.name) did not open a normal window here; \(front) was in front")
+                shoot("not-opened-\(app.name.lowercased())")
+                NSRunningApplication.runningApplications(withBundleIdentifier: app.id).forEach { $0.forceTerminate() }
                 continue
             }
             pause(2)
@@ -270,16 +277,22 @@ final class Checks {
     }
 
     private func checkMissionControl() {
+        // With two windows, Mission Control has to move them apart.
+        tell("second")
+        pause(1)
         let before = describeSystemWindows()
         run("/usr/bin/open", "-a", "Mission Control")
-        pause(2)
+        pause(1.5)
+        expect("no frame in Mission Control") { self.panel() == nil }
+        pause(1)
+        expect("the frame stays away until Mission Control closes", within: 0) { self.panel() == nil }
         shoot("mission-control")
         let during = describeSystemWindows()
         note("system windows, normally: \(before)")
         note("system windows, Mission Control: \(during)")
-        note("frame during Mission Control: \(panel().map { "\($0.bounds)" } ?? "hidden"), window \(target()?.bounds ?? .zero)")
         run("/usr/bin/open", "-a", "Mission Control")
         pause(1.5)
+        tell("closesecond")
         tell("activate")
         expect("the frame is right after Mission Control") { self.isFramed() }
     }
@@ -372,8 +385,8 @@ final class Checks {
             return "frame at \(panel.bounds), wanted \(wanted)"
         }
         let order = all.filter { $0.layer == 0 }
-        guard let ours = order.firstIndex(where: { $0.id == panel.id }),
-              let theirs = order.firstIndex(where: { $0.id == window.id }), ours == theirs - 1 else {
+        let known = all.map { WindowInfo(id: $0.id, processID: $0.pid, layer: $0.layer, alpha: 1, bounds: $0.bounds) }
+        guard WindowPicker.isInPlace(frame: panel.id, over: TargetWindow(id: window.id, bounds: window.bounds), in: known) else {
             return "order, front to back: " + order.map { "\($0.owner) \($0.id) \($0.bounds)" }.joined(separator: " > ")
         }
         return nil

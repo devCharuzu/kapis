@@ -81,7 +81,7 @@ final class FramePanel: NSPanel {
         if !isVisible || !isOnActiveSpace {
             if isVisible { orderOut(nil) }
             order(.above, relativeTo: Int(target.id))
-        } else if !isDirectlyAbove(target, in: windows) {
+        } else if !WindowPicker.isInPlace(frame: UInt32(windowNumber), over: target, in: windows) {
             order(.above, relativeTo: Int(target.id))
         }
         setOpacity(1, fades: fades)
@@ -96,14 +96,6 @@ final class FramePanel: NSPanel {
             setOpacity(0, fades: false)
             orderOut(nil)
         }
-    }
-
-    /// True when no other normal window sits between the frame and its window.
-    private func isDirectlyAbove(_ target: TargetWindow, in windows: [WindowInfo]) -> Bool {
-        let normal = windows.filter { $0.layer == 0 }
-        guard let ours = normal.firstIndex(where: { Int($0.id) == windowNumber }),
-              let theirs = normal.firstIndex(where: { $0.id == target.id }) else { return false }
-        return ours == theirs - 1
     }
 
     private func setOpacity(_ opacity: Float, fades: Bool) {

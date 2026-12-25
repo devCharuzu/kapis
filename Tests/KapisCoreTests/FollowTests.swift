@@ -45,6 +45,32 @@ final class WindowPickerTests: XCTestCase {
         XCTAssertEqual(pick([window(1, 0, 25, 1440, 800)]), 1, "the Dock leaves room below")
     }
 
+    func testMissionControlIsRecognised() {
+        // As listed by macOS 15.8.
+        let dock = window(1, 0, 0, 1440, 900, pid: 7, layer: 20)
+        let overview = window(2, 0, 0, 1440, 900, pid: 7, layer: 18)
+        func isOpen(_ windows: [WindowInfo]) -> Bool {
+            WindowPicker.isMissionControlOpen(in: windows, dockProcess: 7, screens: [screen])
+        }
+        XCTAssertFalse(isOpen([dock]))
+        XCTAssertTrue(isOpen([overview, dock]))
+        XCTAssertFalse(isOpen([window(3, 0, 0, 1440, 900, pid: 9, layer: 18), dock]), "another app's window")
+        XCTAssertFalse(isOpen([window(4, 0, 0, 200, 90, pid: 7, layer: 18), dock]), "too small")
+    }
+
+    func testAFrameMayHaveOnlySheetsBetweenItAndItsWindow() {
+        let frame = window(1, 0, 0, 900, 700, pid: 5), sheet = window(2, 200, 200, 300, 200), parent = window(3, 50, 50, 800, 600)
+        let other = window(4, 0, 0, 300, 300, pid: 8)
+        func isInPlace(_ windows: [WindowInfo]) -> Bool {
+            WindowPicker.isInPlace(frame: 1, over: TargetWindow(id: 3, bounds: parent.bounds), in: windows)
+        }
+        XCTAssertTrue(isInPlace([frame, parent, other]))
+        XCTAssertTrue(isInPlace([frame, sheet, parent]))
+        XCTAssertFalse(isInPlace([frame, other, parent]))
+        XCTAssertFalse(isInPlace([parent, frame]))
+        XCTAssertFalse(isInPlace([parent]))
+    }
+
     func testFullScreenOnASecondDisplay() {
         let second = CGRect(x: 1440, y: -200, width: 1920, height: 1080)
         XCTAssertNil(pick([window(1, 1440, -200, 1920, 1080)], screens: [screen, second]))
